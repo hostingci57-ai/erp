@@ -1,0 +1,32 @@
+{
+  "name": "nebim-v3-erp-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "typecheck": "nuxt typecheck",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix"
+  },
+  "dependencies": {
+    "@nuxt/ui": "^2.21.0",
+    "@pinia/nuxt": "^0.7.0",
+    "@vueuse/nuxt": "^12.0.0",
+    "chart.js": "^4.4.7",
+    "dayjs": "^1.11.13",
+    "pinia": "^2.3.0",
+    "socket.io-client": "^4.8.1",
+    "vue-chartjs": "^5.3.2"
+  },
+  "devDependencies": {
+    "@nuxt/eslint-config": "^0.7.4",
+    "nuxt": "^3.15.0",
+    "typescript": "^5.7.0",
+    "vue-tsc": "^2.2.0"
+  }
+}
