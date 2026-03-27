@@ -1,0 +1,2117 @@
+// ============================================================================
+// Nebim V3 ERP - Prisma Schema
+// PostgreSQL + Prisma ORM
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum AuditAction {
+  INSERT
+  UPDATE
+  DELETE
+}
+
+enum CurrAccTypeCode {
+  CUSTOMER  @map("1")
+  VENDOR    @map("2")
+  EMPLOYEE  @map("3")
+  BANK      @map("4")
+  CASH      @map("5")
+  OTHER     @map("6")
+}
+
+enum OrderTypeCode {
+  PURCHASE       @map("1")
+  SALES          @map("2")
+  TRANSFER       @map("3")
+  CONSIGNMENT    @map("4")
+  RETURN         @map("5")
+}
+
+enum InvoiceTransTypeCode {
+  PURCHASE       @map("1")
+  SALES          @map("2")
+  PURCHASE_RETURN @map("3")
+  SALES_RETURN   @map("4")
+  EXPENSE        @map("5")
+}
+
+enum BankTransTypeCode {
+  DEPOSIT        @map("1")
+  WITHDRAWAL     @map("2")
+  TRANSFER       @map("3")
+  EFT            @map("4")
+  REMITTANCE     @map("5")
+}
+
+enum CashTransTypeCode {
+  INCOME         @map("1")
+  EXPENSE        @map("2")
+  TRANSFER       @map("3")
+}
+
+enum ChequeTransTypeCode {
+  RECEIVE        @map("1")
+  GIVE           @map("2")
+  ENDORSE        @map("3")
+  COLLECT        @map("4")
+  RETURN         @map("5")
+}
+
+enum ChequeTypeCode {
+  RECEIVED       @map("1")
+  GIVEN          @map("2")
+  PROMISSORY     @map("3")
+}
+
+enum ShipmentTransTypeCode {
+  PURCHASE       @map("1")
+  SALES          @map("2")
+  TRANSFER       @map("3")
+  CONSIGNMENT    @map("4")
+  RETURN         @map("5")
+}
+
+enum PickingTypeCode {
+  OUTBOUND       @map("1")
+  INBOUND        @map("2")
+  TRANSFER       @map("3")
+}
+
+enum ReserveTypeCode {
+  SALES          @map("1")
+  TRANSFER       @map("2")
+}
+
+enum DepreciationMethod {
+  STRAIGHT_LINE  @map("1")
+  DECLINING      @map("2")
+}
+
+enum FixedAssetStatus {
+  ACTIVE         @map("1")
+  DISPOSED       @map("2")
+  SCRAPPED       @map("3")
+}
+
+// ============================================================================
+// COMPANY & ORGANIZATION
+// ============================================================================
+
+model Company {
+  id              Int       @id @default(autoincrement())
+  companyCode     String    @unique @map("company_code") @db.VarChar(20)
+  companyName     String    @map("company_name") @db.VarChar(255)
+  taxOfficeCode   String?   @map("tax_office_code") @db.VarChar(20)
+  taxNumber       String?   @map("tax_number") @db.VarChar(20)
+  currencyCode    String    @default("TRY") @map("currency_code") @db.VarChar(5)
+  isBlocked       Boolean   @default(false) @map("is_blocked")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  offices         Office[]
+  users           User[]
+  warehouses      Warehouse[]
+  stores          Store[]
+  items           Item[]
+  currentAccounts CurrentAccount[]
+  orderHeaders    OrderHeader[]
+  invoiceHeaders  InvoiceHeader[]
+  glAccounts      GlAccount[]
+  bankHeaders     BankHeader[]
+  cashHeaders     CashHeader[]
+  cheques         Cheque[]
+  chequeHeaders   ChequeHeader[]
+  shipmentHeaders ShipmentHeader[]
+  pickingHeaders  PickingHeader[]
+  priceListHeaders PriceListHeader[]
+  workplaces      Workplace[]
+  jobPositions    JobPosition[]
+  payrollHeaders  PayrollHeader[]
+  purchaseRequisitionHeaders PurchaseRequisitionHeader[]
+  salesPlans      SalesPlan[]
+  expenseSlipHeaders ExpenseSlipHeader[]
+  fixedAssets     FixedAsset[]
+  proposalHeaders ProposalHeader[]
+  reserveHeaders  ReserveHeader[]
+
+  @@index([companyCode])
+  @@map("companies")
+}
+
+model Office {
+  id          Int       @id @default(autoincrement())
+  companyId   Int       @map("company_id")
+  officeCode  String    @map("office_code") @db.VarChar(20)
+  officeName  String?   @map("office_name") @db.VarChar(255)
+  isBlocked   Boolean   @default(false) @map("is_blocked")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company     Company   @relation(fields: [companyId], references: [id])
+  users       User[]
+  warehouses  Warehouse[]
+  stores      Store[]
+  orderHeaders OrderHeader[]
+  invoiceHeaders InvoiceHeader[]
+  bankHeaders BankHeader[]
+  cashHeaders CashHeader[]
+  currentAccounts CurrentAccount[]
+
+  @@index([companyId])
+  @@index([officeCode])
+  @@map("offices")
+}
+
+// ============================================================================
+// USER & RBAC
+// ============================================================================
+
+model User {
+  id            Int       @id @default(autoincrement())
+  email         String    @unique @db.VarChar(255)
+  passwordHash  String    @map("password_hash") @db.VarChar(255)
+  firstName     String?   @map("first_name") @db.VarChar(100)
+  lastName      String?   @map("last_name") @db.VarChar(100)
+  companyId     Int?      @map("company_id")
+  officeId      Int?      @map("office_id")
+  roleId        Int?      @map("role_id")
+  isActive      Boolean   @default(true) @map("is_active")
+  lastLoginAt   DateTime? @map("last_login_at") @db.Timestamptz
+  refreshToken  String?   @map("refresh_token") @db.Text
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company       Company?  @relation(fields: [companyId], references: [id])
+  office        Office?   @relation(fields: [officeId], references: [id])
+  role          Role?     @relation(fields: [roleId], references: [id])
+  createdItems  Item[]    @relation("ItemCreatedBy")
+  updatedItems  Item[]    @relation("ItemUpdatedBy")
+  createdOrders OrderHeader[] @relation("OrderCreatedBy")
+  updatedOrders OrderHeader[] @relation("OrderUpdatedBy")
+  auditTrails   AuditTrail[]
+
+  @@index([email])
+  @@index([companyId])
+  @@index([roleId])
+  @@map("users")
+}
+
+model Role {
+  id          Int       @id @default(autoincrement())
+  roleCode    String    @unique @map("role_code") @db.VarChar(50)
+  roleName    String    @map("role_name") @db.VarChar(100)
+  description String?   @db.Text
+  isSystem    Boolean   @default(false) @map("is_system")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relations
+  users       User[]
+  permissions RolePermission[]
+
+  @@index([roleCode])
+  @@map("roles")
+}
+
+model RolePermission {
+  id        Int     @id @default(autoincrement())
+  roleId    Int     @map("role_id")
+  module    String  @db.VarChar(50)
+  action    String  @db.VarChar(20)
+  isAllowed Boolean @default(true) @map("is_allowed")
+
+  // Relations
+  role      Role    @relation(fields: [roleId], references: [id])
+
+  @@unique([roleId, module, action])
+  @@index([roleId])
+  @@map("role_permissions")
+}
+
+// ============================================================================
+// LOCALIZATION & CURRENCY
+// ============================================================================
+
+model DataLanguage {
+  languageCode  String  @id @map("language_code") @db.VarChar(5)
+  languageName  String  @map("language_name") @db.VarChar(50)
+  isDefault     Boolean @default(false) @map("is_default")
+
+  // Relations
+  colorDescriptions ColorDescription[]
+  itemDescriptions  ItemDescription[]
+
+  @@map("data_languages")
+}
+
+model Currency {
+  currencyCode   String  @id @map("currency_code") @db.VarChar(5)
+  currencyName   String  @map("currency_name") @db.VarChar(50)
+  symbol         String? @db.VarChar(5)
+  decimalPlaces  Int     @default(2) @map("decimal_places") @db.SmallInt
+  isBlocked      Boolean @default(false) @map("is_blocked")
+
+  // Relations
+  exchangeRatesAsCurrency ExchangeRate[] @relation("ExchangeRateCurrency")
+  exchangeRatesAsBase     ExchangeRate[] @relation("ExchangeRateBaseCurrency")
+
+  @@map("currencies")
+}
+
+model ExchangeRate {
+  id               Int       @id @default(autoincrement())
+  currencyCode     String    @map("currency_code") @db.VarChar(5)
+  baseCurrencyCode String    @default("TRY") @map("base_currency_code") @db.VarChar(5)
+  rateDate         DateTime  @map("rate_date") @db.Date
+  buyingRate       Decimal?  @map("buying_rate") @db.Decimal(18, 6)
+  sellingRate      Decimal?  @map("selling_rate") @db.Decimal(18, 6)
+  effectiveRate    Decimal?  @map("effective_rate") @db.Decimal(18, 6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  currency         Currency  @relation("ExchangeRateCurrency", fields: [currencyCode], references: [currencyCode])
+  baseCurrency     Currency  @relation("ExchangeRateBaseCurrency", fields: [baseCurrencyCode], references: [currencyCode])
+
+  @@index([currencyCode, rateDate])
+  @@map("exchange_rates")
+}
+
+// ============================================================================
+// GEOGRAPHY
+// ============================================================================
+
+model Country {
+  countryCode  String  @id @map("country_code") @db.VarChar(5)
+  countryName  String  @map("country_name") @db.VarChar(100)
+  isBlocked    Boolean @default(false) @map("is_blocked")
+
+  // Relations
+  states       State[]
+
+  @@map("countries")
+}
+
+model State {
+  id          Int     @id @default(autoincrement())
+  countryCode String  @map("country_code") @db.VarChar(5)
+  stateCode   String  @map("state_code") @db.VarChar(10)
+  stateName   String? @map("state_name") @db.VarChar(100)
+
+  // Relations
+  country     Country @relation(fields: [countryCode], references: [countryCode])
+  cities      City[]
+
+  @@map("states")
+}
+
+model City {
+  id       Int     @id @default(autoincrement())
+  stateId  Int?    @map("state_id")
+  cityCode String  @map("city_code") @db.VarChar(10)
+  cityName String? @map("city_name") @db.VarChar(100)
+
+  // Relations
+  state    State?  @relation(fields: [stateId], references: [id])
+  taxOffices TaxOffice[]
+
+  @@map("cities")
+}
+
+model TaxOffice {
+  taxOfficeCode String  @id @map("tax_office_code") @db.VarChar(20)
+  taxOfficeName String? @map("tax_office_name") @db.VarChar(255)
+  cityId        Int?    @map("city_id")
+  isBlocked     Boolean @default(false) @map("is_blocked")
+
+  // Relations
+  city          City?   @relation(fields: [cityId], references: [id])
+  currentAccounts CurrentAccount[]
+
+  @@map("tax_offices")
+}
+
+// ============================================================================
+// WAREHOUSE & STORE
+// ============================================================================
+
+model Warehouse {
+  id            Int       @id @default(autoincrement())
+  companyId     Int       @map("company_id")
+  officeId      Int?      @map("office_id")
+  warehouseCode String    @map("warehouse_code") @db.VarChar(20)
+  warehouseName String?   @map("warehouse_name") @db.VarChar(255)
+  warehouseType Int       @default(0) @map("warehouse_type") @db.SmallInt
+  isBlocked     Boolean   @default(false) @map("is_blocked")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company       Company   @relation(fields: [companyId], references: [id])
+  office        Office?   @relation(fields: [officeId], references: [id])
+  stores        Store[]
+  itemStockLevels ItemStockLevel[]
+  orderHeaders  OrderHeader[] @relation("OrderWarehouse")
+  orderHeadersTo OrderHeader[] @relation("OrderToWarehouse")
+  invoiceHeaders InvoiceHeader[]
+  shipmentHeaders ShipmentHeader[] @relation("ShipmentWarehouse")
+  shipmentHeadersTo ShipmentHeader[] @relation("ShipmentToWarehouse")
+  pickingHeaders PickingHeader[] @relation("PickingWarehouse")
+
+  @@index([companyId])
+  @@index([warehouseCode])
+  @@map("warehouses")
+}
+
+model Store {
+  id          Int       @id @default(autoincrement())
+  companyId   Int       @map("company_id")
+  storeCode   String    @map("store_code") @db.VarChar(20)
+  storeName   String?   @map("store_name") @db.VarChar(255)
+  storeType   Int?      @map("store_type") @db.SmallInt
+  warehouseId Int?      @map("warehouse_id")
+  officeId    Int?      @map("office_id")
+  isBlocked   Boolean   @default(false) @map("is_blocked")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company     Company   @relation(fields: [companyId], references: [id])
+  warehouse   Warehouse? @relation(fields: [warehouseId], references: [id])
+  office      Office?   @relation(fields: [officeId], references: [id])
+  orderHeaders OrderHeader[]
+  invoiceHeaders InvoiceHeader[]
+  bankHeaders BankHeader[]
+  cashHeaders CashHeader[]
+  shipmentHeaders ShipmentHeader[]
+
+  @@index([companyId])
+  @@index([storeCode])
+  @@map("stores")
+}
+
+// ============================================================================
+// PRODUCT DEFINITION (Nebim-specific)
+// ============================================================================
+
+model ProductType {
+  productTypeCode Int     @id @map("product_type_code") @db.SmallInt
+  productTypeName String  @map("product_type_name") @db.VarChar(100)
+  isBlocked       Boolean @default(false) @map("is_blocked")
+
+  // Relations
+  items           Item[]
+  brands          Brand[]
+
+  @@map("product_types")
+}
+
+model ItemDimType {
+  itemDimTypeCode Int     @id @map("item_dim_type_code") @db.SmallInt
+  itemDimTypeName String? @map("item_dim_type_name") @db.VarChar(100)
+  isBlocked       Boolean @default(false) @map("is_blocked")
+
+  // Relations
+  items           Item[]
+
+  @@map("item_dim_types")
+}
+
+model UnitOfMeasure {
+  unitCode          String  @id @map("unit_code") @db.VarChar(10)
+  unitName          String  @map("unit_name") @db.VarChar(100)
+  internationalCode String? @map("international_code") @db.VarChar(10)
+  roundDigit        Int     @default(2) @map("round_digit") @db.SmallInt
+  maskFormat        String? @map("mask_format") @db.VarChar(50)
+  isBlocked         Boolean @default(false) @map("is_blocked")
+
+  // Relations
+  itemsUnit1        Item[]  @relation("ItemUnit1")
+  itemsUnit2        Item[]  @relation("ItemUnit2")
+  itemBarcodes      ItemBarcode[]
+  priceListLines    PriceListLine[]
+
+  @@map("unit_of_measures")
+}
+
+model Color {
+  colorCode          String    @id @map("color_code") @db.VarChar(20)
+  colorName          String    @map("color_name") @db.VarChar(100)
+  colorHex           String?   @map("color_hex") @db.VarChar(7)
+  colorCatalogCode1  String?   @map("color_catalog_code_1") @db.VarChar(20)
+  colorCatalogCode2  String?   @map("color_catalog_code_2") @db.VarChar(20)
+  colorCatalogCode3  String?   @map("color_catalog_code_3") @db.VarChar(20)
+  isBlocked          Boolean   @default(false) @map("is_blocked")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relations
+  descriptions       ColorDescription[]
+  itemBarcodes       ItemBarcode[]
+  itemVariants       ItemVariant[]
+  productLots        ProductLot[]
+
+  @@index([colorCode])
+  @@map("colors")
+}
+
+model ColorDescription {
+  colorCode        String @map("color_code") @db.VarChar(20)
+  languageCode     String @map("language_code") @db.VarChar(5)
+  colorDescription String? @map("color_description") @db.VarChar(255)
+
+  // Relations
+  color            Color        @relation(fields: [colorCode], references: [colorCode])
+  language         DataLanguage @relation(fields: [languageCode], references: [languageCode])
+
+  @@id([colorCode, languageCode])
+  @@map("color_descriptions")
+}
+
+model ItemDim1 {
+  itemDim1Code String  @id @map("item_dim1_code") @db.VarChar(20)
+  itemDim1Name String  @map("item_dim1_name") @db.VarChar(100)
+  sortOrder    Int     @default(0) @map("sort_order") @db.SmallInt
+  isBlocked    Boolean @default(false) @map("is_blocked")
+
+  // Relations
+  itemVariants ItemVariant[]
+
+  @@map("item_dim1")
+}
+
+model ItemDim2 {
+  itemDim2Code String  @id @map("item_dim2_code") @db.VarChar(20)
+  itemDim2Name String  @map("item_dim2_name") @db.VarChar(100)
+  sortOrder    Int     @default(0) @map("sort_order") @db.SmallInt
+  isBlocked    Boolean @default(false) @map("is_blocked")
+
+  // Relations
+  itemVariants ItemVariant[]
+
+  @@map("item_dim2")
+}
+
+model ItemDim3 {
+  itemDim3Code String  @id @map("item_dim3_code") @db.VarChar(20)
+  itemDim3Name String  @map("item_dim3_name") @db.VarChar(100)
+  sortOrder    Int     @default(0) @map("sort_order") @db.SmallInt
+  isBlocked    Boolean @default(false) @map("is_blocked")
+
+  // Relations
+  itemVariants ItemVariant[]
+
+  @@map("item_dim3")
+}
+
+model Brand {
+  brandCode       String    @map("brand_code") @db.VarChar(20)
+  productTypeCode Int       @map("product_type_code") @db.SmallInt
+  brandName       String    @map("brand_name") @db.VarChar(100)
+  isBlocked       Boolean   @default(false) @map("is_blocked")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relations
+  productType     ProductType @relation(fields: [productTypeCode], references: [productTypeCode])
+
+  @@id([brandCode, productTypeCode])
+  @@map("brands")
+}
+
+model Collection {
+  collectionCode          String  @id @map("collection_code") @db.VarChar(20)
+  collectionName          String  @map("collection_name") @db.VarChar(100)
+  productCodeParameter    String? @map("product_code_parameter") @db.VarChar(50)
+  isBlocked               Boolean @default(false) @map("is_blocked")
+
+  // Relations
+  items                   Item[]
+
+  @@map("collections")
+}
+
+model BarcodeType {
+  barcodeTypeCode         String   @id @map("barcode_type_code") @db.VarChar(20)
+  barcodeTypeName         String   @map("barcode_type_name") @db.VarChar(100)
+  standardBarcodeTypeCode Int?     @map("standard_barcode_type_code") @db.SmallInt
+  fixedLen                Int?     @map("fixed_len") @db.SmallInt
+  fixedNumber             Decimal? @map("fixed_number") @db.Decimal(18, 0)
+  lastNumber              Decimal? @map("last_number") @db.Decimal(18, 0)
+  isBlocked               Boolean  @default(false) @map("is_blocked")
+
+  // Relations
+  itemBarcodes            ItemBarcode[]
+
+  @@map("barcode_types")
+}
+
+model Batch {
+  batchCode String  @id @map("batch_code") @db.VarChar(30)
+  batchName String? @map("batch_name") @db.VarChar(100)
+  isBlocked Boolean @default(false) @map("is_blocked")
+
+  @@map("batches")
+}
+
+model Lot {
+  lotCode         String  @id @map("lot_code") @db.VarChar(20)
+  lotName         String? @map("lot_name") @db.VarChar(100)
+  itemDimTypeCode Int?    @map("item_dim_type_code") @db.SmallInt
+  isBlocked       Boolean @default(false) @map("is_blocked")
+
+  // Relations
+  itemBarcodes    ItemBarcode[]
+  productLots     ProductLot[]
+
+  @@map("lots")
+}
+
+// ============================================================================
+// ITEM (PRODUCT) - Core Nebim Entity
+// ============================================================================
+
+model Item {
+  id                       Int       @id @default(autoincrement())
+  itemCode                 String    @map("item_code") @db.VarChar(30)
+  itemTypeCode             Int       @default(1) @map("item_type_code") @db.SmallInt
+  itemName                 String    @map("item_name") @db.VarChar(255)
+  itemDimTypeCode          Int?      @map("item_dim_type_code") @db.SmallInt
+  unitCode1                String?   @map("unit_code_1") @db.VarChar(10)
+  unitCode2                String?   @map("unit_code_2") @db.VarChar(10)
+  unitConvertRate          Float     @default(1) @map("unit_convert_rate")
+  useInternet              Boolean   @default(false) @map("use_internet")
+  usePos                   Boolean   @default(true) @map("use_pos")
+  useSerialNumber          Boolean   @default(false) @map("use_serial_number")
+  byWeight                 Boolean   @default(false) @map("by_weight")
+  supplyPeriod             Int       @default(0) @map("supply_period") @db.SmallInt
+  guaranteePeriod          Int       @default(0) @map("guarantee_period") @db.SmallInt
+  shelfLife                Int       @default(0) @map("shelf_life") @db.SmallInt
+  productTypeCode          Int?      @map("product_type_code") @db.SmallInt
+  productHierarchyId       Int?      @map("product_hierarchy_id")
+  brandCode                String?   @map("brand_code") @db.VarChar(20)
+  collectionCode           String?   @map("collection_code") @db.VarChar(20)
+  companyId                Int       @map("company_id")
+  itemAccountGrCode        String?   @map("item_account_gr_code") @db.VarChar(20)
+  itemTaxGrCode            String?   @map("item_tax_gr_code") @db.VarChar(20)
+  itemDiscountGrCode       String?   @map("item_discount_gr_code") @db.VarChar(20)
+  itemVendorGrCode         String?   @map("item_vendor_gr_code") @db.VarChar(20)
+  itemPaymentPlanGrCode    String?   @map("item_payment_plan_gr_code") @db.VarChar(20)
+  promotionGroupCode       String?   @map("promotion_group_code") @db.VarChar(20)
+  promotionGroupCode2      String?   @map("promotion_group_code_2") @db.VarChar(20)
+  customsTariffNumberCode  String?   @map("customs_tariff_number_code") @db.VarChar(20)
+  useManufacturing         Boolean   @default(false) @map("use_manufacturing")
+  useStore                 Boolean   @default(true) @map("use_store")
+  useBatch                 Boolean   @default(false) @map("use_batch")
+  useRoll                  Boolean   @default(false) @map("use_roll")
+  bomEntityCode            String?   @map("bom_entity_code") @db.VarChar(20)
+  maxCcInstallmentCount    Int       @default(0) @map("max_cc_installment_count") @db.SmallInt
+  generateSerialNumber     Boolean   @default(false) @map("generate_serial_number")
+  storePriceLevelCode      Int       @default(0) @map("store_price_level_code") @db.SmallInt
+  commercialRoleCode       Int       @default(0) @map("commercial_role_code") @db.SmallInt
+  isBlocked                Boolean   @default(false) @map("is_blocked")
+  isLocked                 Boolean   @default(false) @map("is_locked")
+  lockedDate               DateTime? @map("locked_date") @db.Timestamptz
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  createdById              Int?      @map("created_by")
+  updatedById              Int?      @map("updated_by")
+  deletedAt                DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company                  Company      @relation(fields: [companyId], references: [id])
+  productType              ProductType? @relation(fields: [productTypeCode], references: [productTypeCode])
+  itemDimType              ItemDimType? @relation(fields: [itemDimTypeCode], references: [itemDimTypeCode])
+  unit1                    UnitOfMeasure? @relation("ItemUnit1", fields: [unitCode1], references: [unitCode])
+  unit2                    UnitOfMeasure? @relation("ItemUnit2", fields: [unitCode2], references: [unitCode])
+  collection               Collection?  @relation(fields: [collectionCode], references: [collectionCode])
+  createdBy                User?        @relation("ItemCreatedBy", fields: [createdById], references: [id])
+  updatedBy                User?        @relation("ItemUpdatedBy", fields: [updatedById], references: [id])
+  descriptions             ItemDescription[]
+  barcodes                 ItemBarcode[]
+  variants                 ItemVariant[]
+  productLots              ProductLot[]
+  stockLevels              ItemStockLevel[]
+  images                   ItemImage[]
+  orderLines               OrderLine[]
+  invoiceLines             InvoiceLine[]
+  shipmentLines            ShipmentLine[]
+  pickingLines             PickingLine[]
+  priceListLines           PriceListLine[]
+  boms                     Bom[]
+  proposalLines            ProposalLine[]
+  purchaseRequisitionLines PurchaseRequisitionLine[]
+  reserveLines             ReserveLine[]
+
+  @@index([itemCode, itemTypeCode])
+  @@index([companyId])
+  @@index([productTypeCode])
+  @@index([brandCode])
+  @@map("items")
+}
+
+model ItemDescription {
+  itemId          Int    @map("item_id")
+  languageCode    String @map("language_code") @db.VarChar(5)
+  itemDescription String? @map("item_description") @db.VarChar(500)
+
+  // Relations
+  item            Item         @relation(fields: [itemId], references: [id])
+  language        DataLanguage @relation(fields: [languageCode], references: [languageCode])
+
+  @@id([itemId, languageCode])
+  @@map("item_descriptions")
+}
+
+model ItemBarcode {
+  id              Int       @id @default(autoincrement())
+  itemId          Int       @map("item_id")
+  barcode         String    @unique @db.VarChar(50)
+  barcodeTypeCode String?   @map("barcode_type_code") @db.VarChar(20)
+  colorCode       String?   @map("color_code") @db.VarChar(20)
+  itemDim1Code    String?   @map("item_dim1_code") @db.VarChar(20)
+  itemDim2Code    String?   @map("item_dim2_code") @db.VarChar(20)
+  itemDim3Code    String?   @map("item_dim3_code") @db.VarChar(20)
+  lotCode         String?   @map("lot_code") @db.VarChar(20)
+  unitCode        String?   @map("unit_code") @db.VarChar(10)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  item            Item         @relation(fields: [itemId], references: [id])
+  barcodeType     BarcodeType? @relation(fields: [barcodeTypeCode], references: [barcodeTypeCode])
+  color           Color?       @relation(fields: [colorCode], references: [colorCode])
+  lot             Lot?         @relation(fields: [lotCode], references: [lotCode])
+  unit            UnitOfMeasure? @relation(fields: [unitCode], references: [unitCode])
+
+  @@index([barcode])
+  @@index([itemId])
+  @@map("item_barcodes")
+}
+
+model ItemVariant {
+  id           Int       @id @default(autoincrement())
+  itemId       Int       @map("item_id")
+  colorCode    String?   @map("color_code") @db.VarChar(20)
+  itemDim1Code String?   @map("item_dim1_code") @db.VarChar(20)
+  itemDim2Code String?   @map("item_dim2_code") @db.VarChar(20)
+  itemDim3Code String?   @map("item_dim3_code") @db.VarChar(20)
+  barcode      String?   @db.VarChar(50)
+  isBlocked    Boolean   @default(false) @map("is_blocked")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  item         Item      @relation(fields: [itemId], references: [id])
+  color        Color?    @relation(fields: [colorCode], references: [colorCode])
+  dim1         ItemDim1? @relation(fields: [itemDim1Code], references: [itemDim1Code])
+  dim2         ItemDim2? @relation(fields: [itemDim2Code], references: [itemDim2Code])
+  dim3         ItemDim3? @relation(fields: [itemDim3Code], references: [itemDim3Code])
+
+  @@index([itemId])
+  @@index([itemId, colorCode, itemDim1Code])
+  @@map("item_variants")
+}
+
+model ProductLot {
+  itemId    Int     @map("item_id")
+  colorCode String  @map("color_code") @db.VarChar(20)
+  lotCode   String  @map("lot_code") @db.VarChar(20)
+  isDefault Boolean @default(false) @map("is_default")
+
+  // Relations
+  item      Item    @relation(fields: [itemId], references: [id])
+  color     Color   @relation(fields: [colorCode], references: [colorCode])
+  lot       Lot     @relation(fields: [lotCode], references: [lotCode])
+
+  @@id([itemId, colorCode, lotCode])
+  @@map("product_lots")
+}
+
+model ItemStockLevel {
+  id           Int    @id @default(autoincrement())
+  warehouseId  Int    @map("warehouse_id")
+  itemId       Int    @map("item_id")
+  colorCode    String? @map("color_code") @db.VarChar(20)
+  itemDim1Code String? @map("item_dim1_code") @db.VarChar(20)
+  itemDim2Code String? @map("item_dim2_code") @db.VarChar(20)
+  itemDim3Code String? @map("item_dim3_code") @db.VarChar(20)
+  minimumQty   Float   @default(0) @map("minimum_qty")
+  maximumQty   Float   @default(0) @map("maximum_qty")
+  warningLevel Float   @default(0) @map("warning_level")
+
+  // Relations
+  warehouse    Warehouse @relation(fields: [warehouseId], references: [id])
+  item         Item      @relation(fields: [itemId], references: [id])
+
+  @@index([warehouseId, itemId])
+  @@map("item_stock_levels")
+}
+
+model ItemImage {
+  id        Int       @id @default(autoincrement())
+  itemId    Int       @map("item_id")
+  colorCode String?   @map("color_code") @db.VarChar(20)
+  imageUrl  String    @map("image_url") @db.Text
+  sortOrder Int       @default(0) @map("sort_order")
+  isDefault Boolean   @default(false) @map("is_default")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  item      Item      @relation(fields: [itemId], references: [id])
+
+  @@index([itemId])
+  @@map("item_images")
+}
+
+// ============================================================================
+// CURRENT ACCOUNTS (Cari Hesap)
+// ============================================================================
+
+model CurrentAccount {
+  id                        Int       @id @default(autoincrement())
+  currAccCode               String    @map("curr_acc_code") @db.VarChar(30)
+  currAccTypeCode           Int       @map("curr_acc_type_code") @db.SmallInt
+  currAccName               String    @map("curr_acc_name") @db.VarChar(255)
+  titleCode                 String?   @map("title_code") @db.VarChar(10)
+  firstName                 String?   @map("first_name") @db.VarChar(100)
+  lastName                  String?   @map("last_name") @db.VarChar(100)
+  customerTypeCode          Int?      @map("customer_type_code") @db.SmallInt
+  isIndividual              Boolean   @default(false) @map("is_individual")
+  identityNum               String?   @map("identity_num") @db.VarChar(20)
+  taxOfficeCode             String?   @map("tax_office_code") @db.VarChar(20)
+  taxNumber                 String?   @map("tax_number") @db.VarChar(20)
+  storeHierarchyId          Int?      @map("store_hierarchy_id")
+  agreementDate             DateTime? @map("agreement_date") @db.Date
+  paymentTerm               Int       @default(0) @map("payment_term") @db.SmallInt
+  dataLanguageCode          String?   @map("data_language_code") @db.VarChar(5)
+  currencyCode              String    @default("TRY") @map("currency_code") @db.VarChar(5)
+  creditLimit               Decimal   @default(0) @map("credit_limit") @db.Decimal(18, 2)
+  companyId                 Int       @map("company_id")
+  officeId                  Int?      @map("office_id")
+  isVip                     Boolean   @default(false) @map("is_vip")
+  isSendAdvertSms           Boolean   @default(false) @map("is_send_advert_sms")
+  isSendAdvertMail          Boolean   @default(false) @map("is_send_advert_mail")
+  exchangeTypeCode          Int?      @map("exchange_type_code") @db.SmallInt
+  bankCode                  String?   @map("bank_code") @db.VarChar(20)
+  bankBranchCode            String?   @map("bank_branch_code") @db.VarChar(20)
+  bankAccTypeCode           Int?      @map("bank_acc_type_code") @db.SmallInt
+  iban                      String?   @db.VarChar(34)
+  swiftCode                 String?   @map("swift_code") @db.VarChar(11)
+  bankAccNo                 String?   @map("bank_acc_no") @db.VarChar(30)
+  minBalance                Decimal?  @map("min_balance") @db.Decimal(18, 2)
+  customerDiscountGrCode    String?   @map("customer_discount_gr_code") @db.VarChar(20)
+  vendorTypeCode            Int?      @map("vendor_type_code") @db.SmallInt
+  retailSalePriceGroupCode  String?   @map("retail_sale_price_group_code") @db.VarChar(20)
+  wholesalePriceGroupCode   String?   @map("wholesale_price_group_code") @db.VarChar(20)
+  accountOpeningDate        DateTime? @map("account_opening_date") @db.Date
+  accountClosingDate        DateTime? @map("account_closing_date") @db.Date
+  promotionGroupCode        String?   @map("promotion_group_code") @db.VarChar(20)
+  salesChannelCode          String?   @map("sales_channel_code") @db.VarChar(20)
+  costCenterCode            String?   @map("cost_center_code") @db.VarChar(20)
+  glTypeCode                String?   @map("gl_type_code") @db.VarChar(20)
+  isSubjectToEinvoice       Boolean   @default(false) @map("is_subject_to_einvoice")
+  mersisNum                 String?   @map("mersis_num") @db.VarChar(20)
+  isSubjectToEshipment      Boolean   @default(false) @map("is_subject_to_eshipment")
+  einvoiceStartDate         DateTime? @map("einvoice_start_date") @db.Date
+  eshipmentStartDate        DateTime? @map("eshipment_start_date") @db.Date
+  isBlocked                 Boolean   @default(false) @map("is_blocked")
+  isLocked                  Boolean   @default(false) @map("is_locked")
+  lockedDate                DateTime? @map("locked_date") @db.Timestamptz
+  createdAt                 DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                 DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  createdById               Int?      @map("created_by")
+  updatedById               Int?      @map("updated_by")
+  deletedAt                 DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company                   Company   @relation(fields: [companyId], references: [id])
+  office                    Office?   @relation(fields: [officeId], references: [id])
+  taxOffice                 TaxOffice? @relation(fields: [taxOfficeCode], references: [taxOfficeCode])
+  addresses                 CurrentAccountAddress[]
+  orderHeaders              OrderHeader[]
+  invoiceHeaders            InvoiceHeader[]
+  bankLinesAsBank           BankLine[] @relation("BankLineBankCurrAcc")
+  bankLinesAsCurrAcc        BankLine[] @relation("BankLineCurrAcc")
+  cashHeaders               CashHeader[]
+  cheques                   Cheque[]
+  chequeHeaders             ChequeHeader[]
+  shipmentHeaders           ShipmentHeader[]
+  pickingHeaders            PickingHeader[]
+  discountVouchers          DiscountVoucher[]
+  proposalHeaders           ProposalHeader[]
+  payrollLines              PayrollLine[]
+  reserveHeaders            ReserveHeader[]
+
+  @@index([currAccCode, currAccTypeCode])
+  @@index([companyId])
+  @@index([taxNumber])
+  @@index([identityNum])
+  @@map("current_accounts")
+}
+
+model CurrentAccountAddress {
+  id           String   @id @default(uuid()) @db.Uuid
+  currAccId    Int      @map("curr_acc_id")
+  addressType  Int      @map("address_type") @db.SmallInt
+  addressLine  String?  @map("address_line") @db.Text
+  countryCode  String?  @map("country_code") @db.VarChar(5)
+  stateCode    String?  @map("state_code") @db.VarChar(10)
+  cityCode     String?  @map("city_code") @db.VarChar(10)
+  district     String?  @db.VarChar(100)
+  zipCode      String?  @map("zip_code") @db.VarChar(10)
+  phone        String?  @db.VarChar(20)
+  email        String?  @db.VarChar(255)
+  isDefault    Boolean  @default(false) @map("is_default")
+
+  // Relations
+  currentAccount CurrentAccount @relation(fields: [currAccId], references: [id])
+  shippingOrders OrderHeader[]  @relation("OrderShippingAddress")
+  billingOrders  OrderHeader[]  @relation("OrderBillingAddress")
+
+  @@index([currAccId])
+  @@map("current_account_addresses")
+}
+
+// ============================================================================
+// ORDERS (Siparis)
+// ============================================================================
+
+model OrderHeader {
+  id                     String    @id @default(uuid()) @db.Uuid
+  companyId              Int       @map("company_id")
+  officeId               Int?      @map("office_id")
+  orderTypeCode          Int       @map("order_type_code") @db.SmallInt
+  processCode            String?   @map("process_code") @db.VarChar(20)
+  orderNumber            String    @map("order_number") @db.VarChar(30)
+  orderDate              DateTime  @map("order_date") @db.Date
+  orderTime              DateTime? @map("order_time") @db.Time()
+  documentNumber         String?   @map("document_number") @db.VarChar(50)
+  description            String?   @db.Text
+  internalDescription    String?   @map("internal_description") @db.Text
+  currAccId              Int       @map("curr_acc_id")
+  storeId                Int?      @map("store_id")
+  warehouseId            Int?      @map("warehouse_id")
+  toWarehouseId          Int?      @map("to_warehouse_id")
+  shippingAddressId      String?   @map("shipping_address_id") @db.Uuid
+  billingAddressId       String?   @map("billing_address_id") @db.Uuid
+  shipmentMethodCode     String?   @map("shipment_method_code") @db.VarChar(20)
+  deliveryCompanyCode    String?   @map("delivery_company_code") @db.VarChar(20)
+  roundsmanCode          String?   @map("roundsman_code") @db.VarChar(20)
+  glTypeCode             String?   @map("gl_type_code") @db.VarChar(20)
+  docCurrencyCode        String    @default("TRY") @map("doc_currency_code") @db.VarChar(5)
+  localCurrencyCode      String    @default("TRY") @map("local_currency_code") @db.VarChar(5)
+  exchangeRate           Float     @default(1) @map("exchange_rate")
+  paymentTerm            Int       @default(0) @map("payment_term") @db.SmallInt
+  averageDueDate         DateTime? @map("average_due_date") @db.Date
+  paymentMethodCode      String?   @map("payment_method_code") @db.VarChar(20)
+  tdisRate1              Float     @default(0) @map("tdis_rate_1")
+  tdisRate2              Float     @default(0) @map("tdis_rate_2")
+  tdisRate3              Float     @default(0) @map("tdis_rate_3")
+  tdisRate4              Float     @default(0) @map("tdis_rate_4")
+  tdisRate5              Float     @default(0) @map("tdis_rate_5")
+  isCreditSale           Boolean   @default(false) @map("is_credit_sale")
+  taxExemptionCode       Int?      @map("tax_exemption_code") @db.SmallInt
+  taxTypeCode            Int?      @map("tax_type_code") @db.SmallInt
+  isIncludedVat          Boolean   @default(false) @map("is_included_vat")
+  isSalesViaInternet     Boolean   @default(false) @map("is_sales_via_internet")
+  withholdingTaxTypeCode String?   @map("withholding_tax_type_code") @db.VarChar(20)
+  incotermCode1          String?   @map("incoterm_code_1") @db.VarChar(10)
+  incotermCode2          String?   @map("incoterm_code_2") @db.VarChar(10)
+  importFileNumber       String?   @map("import_file_number") @db.VarChar(30)
+  exportFileNumber       String?   @map("export_file_number") @db.VarChar(30)
+  posTerminalId          Int?      @map("pos_terminal_id") @db.SmallInt
+  isSuspended            Boolean   @default(false) @map("is_suspended")
+  isLocked               Boolean   @default(false) @map("is_locked")
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  createdById            Int?      @map("created_by")
+  updatedById            Int?      @map("updated_by")
+  deletedAt              DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company                Company              @relation(fields: [companyId], references: [id])
+  office                 Office?              @relation(fields: [officeId], references: [id])
+  currentAccount         CurrentAccount       @relation(fields: [currAccId], references: [id])
+  store                  Store?               @relation(fields: [storeId], references: [id])
+  warehouse              Warehouse?           @relation("OrderWarehouse", fields: [warehouseId], references: [id])
+  toWarehouse            Warehouse?           @relation("OrderToWarehouse", fields: [toWarehouseId], references: [id])
+  shippingAddress        CurrentAccountAddress? @relation("OrderShippingAddress", fields: [shippingAddressId], references: [id])
+  billingAddress         CurrentAccountAddress? @relation("OrderBillingAddress", fields: [billingAddressId], references: [id])
+  createdBy              User?                @relation("OrderCreatedBy", fields: [createdById], references: [id])
+  updatedBy              User?                @relation("OrderUpdatedBy", fields: [updatedById], references: [id])
+  lines                  OrderLine[]
+  paymentPlans           OrderPaymentPlan[]
+
+  @@index([orderNumber])
+  @@index([currAccId])
+  @@index([orderDate])
+  @@index([companyId])
+  @@map("order_headers")
+}
+
+model OrderLine {
+  id                     String    @id @default(uuid()) @db.Uuid
+  orderHeaderId          String    @map("order_header_id") @db.Uuid
+  sortOrder              Int       @map("sort_order")
+  itemId                 Int       @map("item_id")
+  colorCode              String?   @map("color_code") @db.VarChar(20)
+  itemDim1Code           String?   @map("item_dim1_code") @db.VarChar(20)
+  itemDim2Code           String?   @map("item_dim2_code") @db.VarChar(20)
+  itemDim3Code           String?   @map("item_dim3_code") @db.VarChar(20)
+  qty1                   Float     @map("qty1")
+  qty2                   Float     @default(0) @map("qty2")
+  salespersonCode        String?   @map("salesperson_code") @db.VarChar(20)
+  paymentPlanCode        String?   @map("payment_plan_code") @db.VarChar(20)
+  deliveryDate           DateTime? @map("delivery_date") @db.Date
+  isClosed               Boolean   @default(false) @map("is_closed")
+  closedDate             DateTime? @map("closed_date") @db.Date
+  lineDescription        String?   @map("line_description") @db.Text
+  usedBarcode            String?   @map("used_barcode") @db.VarChar(50)
+  vatCode                String?   @map("vat_code") @db.VarChar(10)
+  vatRate                Float     @default(0) @map("vat_rate") @db.Real
+  pctCode                String?   @map("pct_code") @db.VarChar(10)
+  pctRate                Float     @default(0) @map("pct_rate") @db.Real
+  ldisRate1              Float     @default(0) @map("ldis_rate_1")
+  ldisRate2              Float     @default(0) @map("ldis_rate_2")
+  ldisRate3              Float     @default(0) @map("ldis_rate_3")
+  ldisRate4              Float     @default(0) @map("ldis_rate_4")
+  ldisRate5              Float     @default(0) @map("ldis_rate_5")
+  docCurrencyCode        String?   @map("doc_currency_code") @db.VarChar(5)
+  priceCurrencyCode      String?   @map("price_currency_code") @db.VarChar(5)
+  priceExchangeRate      Float     @default(1) @map("price_exchange_rate")
+  price                  Decimal   @default(0) @map("price") @db.Decimal(18, 6)
+  priceListLineId        String?   @map("price_list_line_id") @db.Uuid
+  cancelQty1             Float     @default(0) @map("cancel_qty1")
+  cancelQty2             Float     @default(0) @map("cancel_qty2")
+  cancelDate             DateTime? @map("cancel_date") @db.Date
+  cancelReasonCode       String?   @map("cancel_reason_code") @db.VarChar(20)
+  costCenterCode         String?   @map("cost_center_code") @db.VarChar(20)
+  batchCode              String?   @map("batch_code") @db.VarChar(30)
+  withholdingTaxTypeCode String?   @map("withholding_tax_type_code") @db.VarChar(20)
+
+  // Relations
+  orderHeader            OrderHeader          @relation(fields: [orderHeaderId], references: [id])
+  item                   Item                 @relation(fields: [itemId], references: [id])
+  currencies             OrderLineCurrency[]
+  invoiceLines           InvoiceLine[]
+  shipmentLines          ShipmentLine[]
+
+  @@index([orderHeaderId])
+  @@index([itemId])
+  @@index([deliveryDate])
+  @@map("order_lines")
+}
+
+model OrderLineCurrency {
+  orderLineId   String   @map("order_line_id") @db.Uuid
+  currencyCode  String   @map("currency_code") @db.VarChar(5)
+  exchangeRate  Float?   @map("exchange_rate")
+  price         Decimal? @db.Decimal(18, 6)
+  amount        Decimal? @db.Decimal(18, 2)
+  ldiscount1    Decimal  @default(0) @map("ldiscount_1") @db.Decimal(18, 2)
+  ldiscount2    Decimal  @default(0) @map("ldiscount_2") @db.Decimal(18, 2)
+  ldiscount3    Decimal  @default(0) @map("ldiscount_3") @db.Decimal(18, 2)
+  ldiscount4    Decimal  @default(0) @map("ldiscount_4") @db.Decimal(18, 2)
+  ldiscount5    Decimal  @default(0) @map("ldiscount_5") @db.Decimal(18, 2)
+  tdiscount1    Decimal  @default(0) @map("tdiscount_1") @db.Decimal(18, 2)
+  tdiscount2    Decimal  @default(0) @map("tdiscount_2") @db.Decimal(18, 2)
+  tdiscount3    Decimal  @default(0) @map("tdiscount_3") @db.Decimal(18, 2)
+  tdiscount4    Decimal  @default(0) @map("tdiscount_4") @db.Decimal(18, 2)
+  tdiscount5    Decimal  @default(0) @map("tdiscount_5") @db.Decimal(18, 2)
+  taxBase       Decimal? @map("tax_base") @db.Decimal(18, 2)
+  pct           Decimal? @db.Decimal(18, 2)
+  vat           Decimal? @db.Decimal(18, 2)
+  vatDeduction  Decimal? @map("vat_deduction") @db.Decimal(18, 2)
+  netAmount     Decimal? @map("net_amount") @db.Decimal(18, 2)
+
+  // Relations
+  orderLine     OrderLine @relation(fields: [orderLineId], references: [id])
+
+  @@id([orderLineId, currencyCode])
+  @@map("order_line_currencies")
+}
+
+model OrderPaymentPlan {
+  id              String    @id @default(uuid()) @db.Uuid
+  orderHeaderId   String    @map("order_header_id") @db.Uuid
+  dueDate         DateTime  @map("due_date") @db.Date
+  docCurrencyCode String?   @map("doc_currency_code") @db.VarChar(5)
+  amount          Decimal   @db.Decimal(18, 2)
+  paidAmount      Decimal   @default(0) @map("paid_amount") @db.Decimal(18, 2)
+  canceledAmount  Decimal   @default(0) @map("canceled_amount") @db.Decimal(18, 2)
+  isClosed        Boolean   @default(false) @map("is_closed")
+
+  // Relations
+  orderHeader     OrderHeader @relation(fields: [orderHeaderId], references: [id])
+
+  @@index([orderHeaderId])
+  @@map("order_payment_plans")
+}
+
+// ============================================================================
+// INVOICES (Fatura)
+// ============================================================================
+
+model InvoiceHeader {
+  id                       String    @id @default(uuid()) @db.Uuid
+  companyId                Int       @map("company_id")
+  officeId                 Int?      @map("office_id")
+  transTypeCode            Int       @map("trans_type_code") @db.SmallInt
+  processCode              String?   @map("process_code") @db.VarChar(20)
+  invoiceNumber            String    @map("invoice_number") @db.VarChar(30)
+  isReturn                 Boolean   @default(false) @map("is_return")
+  invoiceDate              DateTime  @map("invoice_date") @db.Date
+  invoiceTime              DateTime? @map("invoice_time") @db.Time()
+  operationDate            DateTime? @map("operation_date") @db.Date
+  journalDate              DateTime? @map("journal_date") @db.Date
+  series                   String?   @db.VarChar(10)
+  seriesNumber             Decimal?  @map("series_number") @db.Decimal(18, 0)
+  description              String?   @db.Text
+  internalDescription      String?   @map("internal_description") @db.Text
+  currAccId                Int       @map("curr_acc_id")
+  storeId                  Int?      @map("store_id")
+  warehouseId              Int?      @map("warehouse_id")
+  shippingAddressId        String?   @map("shipping_address_id") @db.Uuid
+  billingAddressId         String?   @map("billing_address_id") @db.Uuid
+  shipmentMethodCode       String?   @map("shipment_method_code") @db.VarChar(20)
+  deliveryCompanyCode      String?   @map("delivery_company_code") @db.VarChar(20)
+  roundsmanCode            String?   @map("roundsman_code") @db.VarChar(20)
+  glTypeCode               String?   @map("gl_type_code") @db.VarChar(20)
+  docCurrencyCode          String    @default("TRY") @map("doc_currency_code") @db.VarChar(5)
+  localCurrencyCode        String    @default("TRY") @map("local_currency_code") @db.VarChar(5)
+  exchangeRate             Float     @default(1) @map("exchange_rate")
+  paymentTerm              Int       @default(0) @map("payment_term") @db.SmallInt
+  averageDueDate           DateTime? @map("average_due_date") @db.Date
+  paymentMethodCode        String?   @map("payment_method_code") @db.VarChar(20)
+  tdisRate1                Float     @default(0) @map("tdis_rate_1")
+  tdisRate2                Float     @default(0) @map("tdis_rate_2")
+  tdisRate3                Float     @default(0) @map("tdis_rate_3")
+  tdisRate4                Float     @default(0) @map("tdis_rate_4")
+  tdisRate5                Float     @default(0) @map("tdis_rate_5")
+  isOrderBase              Boolean   @default(false) @map("is_order_base")
+  isShipmentBase           Boolean   @default(false) @map("is_shipment_base")
+  isCreditSale             Boolean   @default(false) @map("is_credit_sale")
+  stoppageRate             Float     @default(0) @map("stoppage_rate")
+  taxRefund                Decimal   @default(0) @map("tax_refund") @db.Decimal(18, 2)
+  taxExemptionCode         Int?      @map("tax_exemption_code") @db.SmallInt
+  taxTypeCode              Int?      @map("tax_type_code") @db.SmallInt
+  isPostingJournal         Boolean   @default(false) @map("is_posting_journal")
+  formType                 Int?      @map("form_type") @db.SmallInt
+  discountReasonCode       Int?      @map("discount_reason_code") @db.SmallInt
+  documentTypeCode         Int?      @map("document_type_code") @db.SmallInt
+  einvoiceNumber           String?   @map("einvoice_number") @db.VarChar(50)
+  einvoiceStatusCode       Int?      @map("einvoice_status_code") @db.SmallInt
+  einvoiceAliasCode        String?   @map("einvoice_alias_code") @db.VarChar(50)
+  invoiceTypeCode          Int?      @map("invoice_type_code") @db.SmallInt
+  isDelivered              Boolean   @default(false) @map("is_delivered")
+  isSuspended              Boolean   @default(false) @map("is_suspended")
+  isIncludedVat            Boolean   @default(false) @map("is_included_vat")
+  isSalesViaInternet       Boolean   @default(false) @map("is_sales_via_internet")
+  sendInvoiceByEmail       Boolean   @default(false) @map("send_invoice_by_email")
+  emailAddress             String?   @map("email_address") @db.VarChar(255)
+  sendInvoiceBySms         Boolean   @default(false) @map("send_invoice_by_sms")
+  gsmNo                    String?   @map("gsm_no") @db.VarChar(20)
+  withholdingTaxTypeCode   String?   @map("withholding_tax_type_code") @db.VarChar(20)
+  expenseTypeCode          Int?      @map("expense_type_code") @db.SmallInt
+  isLocked                 Boolean   @default(false) @map("is_locked")
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  createdById              Int?      @map("created_by")
+  updatedById              Int?      @map("updated_by")
+  deletedAt                DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company                  Company        @relation(fields: [companyId], references: [id])
+  office                   Office?        @relation(fields: [officeId], references: [id])
+  currentAccount           CurrentAccount @relation(fields: [currAccId], references: [id])
+  store                    Store?         @relation(fields: [storeId], references: [id])
+  warehouse                Warehouse?     @relation(fields: [warehouseId], references: [id])
+  lines                    InvoiceLine[]
+
+  @@index([invoiceNumber])
+  @@index([currAccId])
+  @@index([invoiceDate])
+  @@index([companyId])
+  @@index([einvoiceNumber])
+  @@map("invoice_headers")
+}
+
+model InvoiceLine {
+  id                       String    @id @default(uuid()) @db.Uuid
+  invoiceHeaderId          String    @map("invoice_header_id") @db.Uuid
+  sortOrder                Int?      @map("sort_order")
+  itemId                   Int       @map("item_id")
+  colorCode                String?   @map("color_code") @db.VarChar(20)
+  itemDim1Code             String?   @map("item_dim1_code") @db.VarChar(20)
+  itemDim2Code             String?   @map("item_dim2_code") @db.VarChar(20)
+  itemDim3Code             String?   @map("item_dim3_code") @db.VarChar(20)
+  qty1                     Float     @map("qty1")
+  qty2                     Float     @default(0) @map("qty2")
+  salespersonCode          String?   @map("salesperson_code") @db.VarChar(20)
+  returnReasonCode         String?   @map("return_reason_code") @db.VarChar(20)
+  lineDescription          String?   @map("line_description") @db.Text
+  usedBarcode              String?   @map("used_barcode") @db.VarChar(50)
+  vatCode                  String?   @map("vat_code") @db.VarChar(10)
+  vatRate                  Float     @default(0) @map("vat_rate") @db.Real
+  pctCode                  String?   @map("pct_code") @db.VarChar(10)
+  pctRate                  Float     @default(0) @map("pct_rate") @db.Real
+  ldisRate1                Float     @default(0) @map("ldis_rate_1")
+  ldisRate2                Float     @default(0) @map("ldis_rate_2")
+  ldisRate3                Float     @default(0) @map("ldis_rate_3")
+  ldisRate4                Float     @default(0) @map("ldis_rate_4")
+  ldisRate5                Float     @default(0) @map("ldis_rate_5")
+  docCurrencyCode          String?   @map("doc_currency_code") @db.VarChar(5)
+  priceCurrencyCode        String?   @map("price_currency_code") @db.VarChar(5)
+  priceExchangeRate        Float     @default(1) @map("price_exchange_rate")
+  price                    Decimal   @default(0) @map("price") @db.Decimal(18, 6)
+  priceListLineId          String?   @map("price_list_line_id") @db.Uuid
+  orderLineId              String?   @map("order_line_id") @db.Uuid
+  shipmentLineId           String?   @map("shipment_line_id") @db.Uuid
+  pickingLineId            String?   @map("picking_line_id") @db.Uuid
+  serialNumber             String?   @map("serial_number") @db.VarChar(50)
+  batchCode                String?   @map("batch_code") @db.VarChar(30)
+  costCenterCode           String?   @map("cost_center_code") @db.VarChar(20)
+  sectionCode              String?   @map("section_code") @db.VarChar(20)
+  manufactureDate          DateTime? @map("manufacture_date") @db.Date
+  expiryDate               DateTime? @map("expiry_date") @db.Date
+  withholdingTaxTypeCode   String?   @map("withholding_tax_type_code") @db.VarChar(20)
+
+  // Relations
+  invoiceHeader            InvoiceHeader       @relation(fields: [invoiceHeaderId], references: [id])
+  item                     Item                @relation(fields: [itemId], references: [id])
+  orderLine                OrderLine?          @relation(fields: [orderLineId], references: [id])
+  currencies               InvoiceLineCurrency[]
+
+  @@index([invoiceHeaderId])
+  @@index([itemId])
+  @@index([orderLineId])
+  @@map("invoice_lines")
+}
+
+model InvoiceLineCurrency {
+  invoiceLineId  String   @map("invoice_line_id") @db.Uuid
+  currencyCode   String   @map("currency_code") @db.VarChar(5)
+  exchangeRate   Float?   @map("exchange_rate")
+  price          Decimal? @db.Decimal(18, 6)
+  amount         Decimal? @db.Decimal(18, 2)
+  ldiscount1     Decimal  @default(0) @map("ldiscount_1") @db.Decimal(18, 2)
+  ldiscount2     Decimal  @default(0) @map("ldiscount_2") @db.Decimal(18, 2)
+  ldiscount3     Decimal  @default(0) @map("ldiscount_3") @db.Decimal(18, 2)
+  ldiscount4     Decimal  @default(0) @map("ldiscount_4") @db.Decimal(18, 2)
+  ldiscount5     Decimal  @default(0) @map("ldiscount_5") @db.Decimal(18, 2)
+  tdiscount1     Decimal  @default(0) @map("tdiscount_1") @db.Decimal(18, 2)
+  tdiscount2     Decimal  @default(0) @map("tdiscount_2") @db.Decimal(18, 2)
+  tdiscount3     Decimal  @default(0) @map("tdiscount_3") @db.Decimal(18, 2)
+  tdiscount4     Decimal  @default(0) @map("tdiscount_4") @db.Decimal(18, 2)
+  tdiscount5     Decimal  @default(0) @map("tdiscount_5") @db.Decimal(18, 2)
+  taxBase        Decimal? @map("tax_base") @db.Decimal(18, 2)
+  pct            Decimal? @db.Decimal(18, 2)
+  vat            Decimal? @db.Decimal(18, 2)
+  vatDeduction   Decimal? @map("vat_deduction") @db.Decimal(18, 2)
+  netAmount      Decimal? @map("net_amount") @db.Decimal(18, 2)
+  stoppageAmount Decimal? @map("stoppage_amount") @db.Decimal(18, 2)
+
+  // Relations
+  invoiceLine    InvoiceLine @relation(fields: [invoiceLineId], references: [id])
+
+  @@id([invoiceLineId, currencyCode])
+  @@map("invoice_line_currencies")
+}
+
+// ============================================================================
+// GENERAL LEDGER (Muhasebe)
+// ============================================================================
+
+model GlAccount {
+  id                  Int       @id @default(autoincrement())
+  companyId           Int       @map("company_id")
+  glAccCode           String    @map("gl_acc_code") @db.VarChar(30)
+  glAccName           String    @map("gl_acc_name") @db.VarChar(255)
+  glAccMainCode       String?   @map("gl_acc_main_code") @db.VarChar(10)
+  glAccSubCode1       String?   @map("gl_acc_sub_code_1") @db.VarChar(10)
+  glAccSubCode2       String?   @map("gl_acc_sub_code_2") @db.VarChar(10)
+  glAccSubCode3       String?   @map("gl_acc_sub_code_3") @db.VarChar(10)
+  forceGlType         Boolean   @default(false) @map("force_gl_type")
+  forceQty            Boolean   @default(false) @map("force_qty")
+  allowForeignCurrency Boolean  @default(true) @map("allow_foreign_currency")
+  isIndividual        Boolean   @default(false) @map("is_individual")
+  taxOfficeCode       String?   @map("tax_office_code") @db.VarChar(20)
+  taxNumber           String?   @map("tax_number") @db.VarChar(20)
+  identityNum         String?   @map("identity_num") @db.VarChar(20)
+  glTypeCode          String?   @map("gl_type_code") @db.VarChar(20)
+  costCenterCode      String?   @map("cost_center_code") @db.VarChar(20)
+  forceCostCenter     Boolean   @default(false) @map("force_cost_center")
+  isNonMonetaryItem   Boolean   @default(false) @map("is_non_monetary_item")
+  isBlocked           Boolean   @default(false) @map("is_blocked")
+  isLocked            Boolean   @default(false) @map("is_locked")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company             Company   @relation(fields: [companyId], references: [id])
+  bankLines           BankLine[]
+
+  @@unique([companyId, glAccCode])
+  @@index([glAccMainCode])
+  @@map("gl_accounts")
+}
+
+model CostCenter {
+  costCenterCode String  @id @map("cost_center_code") @db.VarChar(20)
+  costCenterName String  @map("cost_center_name") @db.VarChar(100)
+  isBlocked      Boolean @default(false) @map("is_blocked")
+
+  @@map("cost_centers")
+}
+
+model FiscalPeriod {
+  fiscalPeriodCode String   @id @map("fiscal_period_code") @db.VarChar(10)
+  fiscalPeriodName String?  @map("fiscal_period_name") @db.VarChar(100)
+  startDate        DateTime @map("start_date") @db.Date
+  endDate          DateTime @map("end_date") @db.Date
+  isBlocked        Boolean  @default(false) @map("is_blocked")
+
+  @@map("fiscal_periods")
+}
+
+// ============================================================================
+// BANKING (Banka)
+// ============================================================================
+
+model BankHeader {
+  id                 String    @id @default(uuid()) @db.Uuid
+  companyId          Int       @map("company_id")
+  officeId           Int?      @map("office_id")
+  bankTransTypeCode  Int       @map("bank_trans_type_code") @db.SmallInt
+  bankTransNumber    String    @map("bank_trans_number") @db.VarChar(30)
+  documentDate       DateTime  @map("document_date") @db.Date
+  documentTime       DateTime? @map("document_time") @db.Time()
+  documentNumber     String?   @map("document_number") @db.VarChar(50)
+  refNumber          String?   @map("ref_number") @db.VarChar(50)
+  description        String?   @db.Text
+  storeId            Int?      @map("store_id")
+  glTypeCode         String?   @map("gl_type_code") @db.VarChar(20)
+  docCurrencyCode    String    @default("TRY") @map("doc_currency_code") @db.VarChar(5)
+  localCurrencyCode  String    @default("TRY") @map("local_currency_code") @db.VarChar(5)
+  exchangeRate       Float     @default(1) @map("exchange_rate")
+  isPostingJournal   Boolean   @default(false) @map("is_posting_journal")
+  journalDate        DateTime? @map("journal_date") @db.Date
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  createdById        Int?      @map("created_by")
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company            Company   @relation(fields: [companyId], references: [id])
+  office             Office?   @relation(fields: [officeId], references: [id])
+  store              Store?    @relation(fields: [storeId], references: [id])
+  lines              BankLine[]
+
+  @@index([bankTransNumber])
+  @@index([documentDate])
+  @@index([companyId])
+  @@map("bank_headers")
+}
+
+model BankLine {
+  id               String   @id @default(uuid()) @db.Uuid
+  bankHeaderId     String   @map("bank_header_id") @db.Uuid
+  sortOrder        Int?     @map("sort_order")
+  bankCurrAccId    Int?     @map("bank_curr_acc_id")
+  currAccId        Int?     @map("curr_acc_id")
+  dueDate          DateTime? @map("due_date") @db.Date
+  lineDescription  String?  @map("line_description") @db.Text
+  docCurrencyCode  String?  @map("doc_currency_code") @db.VarChar(5)
+  amount           Decimal? @db.Decimal(18, 2)
+  taxRate          Float?   @map("tax_rate")
+  isBankDebited    Boolean? @map("is_bank_debited")
+  glAccId          Int?     @map("gl_acc_id")
+  bankOpTypeCode   String?  @map("bank_op_type_code") @db.VarChar(20)
+  costCenterCode   String?  @map("cost_center_code") @db.VarChar(20)
+  documentTypeCode Int?     @map("document_type_code") @db.SmallInt
+
+  // Relations
+  bankHeader       BankHeader     @relation(fields: [bankHeaderId], references: [id])
+  bankCurrAcc      CurrentAccount? @relation("BankLineBankCurrAcc", fields: [bankCurrAccId], references: [id])
+  currAcc          CurrentAccount? @relation("BankLineCurrAcc", fields: [currAccId], references: [id])
+  glAccount        GlAccount?     @relation(fields: [glAccId], references: [id])
+
+  @@index([bankHeaderId])
+  @@index([currAccId])
+  @@map("bank_lines")
+}
+
+// ============================================================================
+// CASH (Kasa)
+// ============================================================================
+
+model CashHeader {
+  id                 String    @id @default(uuid()) @db.Uuid
+  companyId          Int       @map("company_id")
+  officeId           Int?      @map("office_id")
+  cashTransTypeCode  Int       @map("cash_trans_type_code") @db.SmallInt
+  cashTransNumber    String    @map("cash_trans_number") @db.VarChar(30)
+  documentDate       DateTime  @map("document_date") @db.Date
+  documentTime       DateTime? @map("document_time") @db.Time()
+  documentNumber     String?   @map("document_number") @db.VarChar(50)
+  description        String?   @db.Text
+  cashCurrAccId      Int?      @map("cash_curr_acc_id")
+  storeId            Int?      @map("store_id")
+  glTypeCode         String?   @map("gl_type_code") @db.VarChar(20)
+  docCurrencyCode    String    @default("TRY") @map("doc_currency_code") @db.VarChar(5)
+  localCurrencyCode  String    @default("TRY") @map("local_currency_code") @db.VarChar(5)
+  exchangeRate       Float     @default(1) @map("exchange_rate")
+  isPostingJournal   Boolean   @default(false) @map("is_posting_journal")
+  journalDate        DateTime? @map("journal_date") @db.Date
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  createdById        Int?      @map("created_by")
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company            Company        @relation(fields: [companyId], references: [id])
+  office             Office?        @relation(fields: [officeId], references: [id])
+  cashCurrAcc        CurrentAccount? @relation(fields: [cashCurrAccId], references: [id])
+  store              Store?         @relation(fields: [storeId], references: [id])
+
+  @@index([cashTransNumber])
+  @@index([documentDate])
+  @@map("cash_headers")
+}
+
+// ============================================================================
+// CHEQUES (Cek / Senet)
+// ============================================================================
+
+model Cheque {
+  id              Int       @id @default(autoincrement())
+  chequeCode      String    @map("cheque_code") @db.VarChar(30)
+  chequeTypeCode  Int       @map("cheque_type_code") @db.SmallInt
+  bankCode        String?   @map("bank_code") @db.VarChar(20)
+  bankBranchCode  String?   @map("bank_branch_code") @db.VarChar(20)
+  companyId       Int?      @map("company_id")
+  currencyCode    String?   @map("currency_code") @db.VarChar(5)
+  amount          Decimal?  @db.Decimal(18, 2)
+  organizedDate   DateTime? @map("organized_date") @db.Date
+  dueDate         DateTime? @map("due_date") @db.Date
+  isEndorsed      Boolean   @default(false) @map("is_endorsed")
+  drawer          String?   @db.VarChar(255)
+  taxNumber       String?   @map("tax_number") @db.VarChar(20)
+  currAccId       Int?      @map("curr_acc_id")
+  iban            String?   @db.VarChar(34)
+  isClosed        Boolean   @default(false) @map("is_closed")
+  closingDate     DateTime? @map("closing_date") @db.Date
+  isBlocked       Boolean   @default(false) @map("is_blocked")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company         Company?        @relation(fields: [companyId], references: [id])
+  currentAccount  CurrentAccount? @relation(fields: [currAccId], references: [id])
+
+  @@index([chequeCode, chequeTypeCode])
+  @@index([dueDate])
+  @@index([currAccId])
+  @@map("cheques")
+}
+
+model ChequeHeader {
+  id                    String    @id @default(uuid()) @db.Uuid
+  companyId             Int?      @map("company_id")
+  officeId              Int?      @map("office_id")
+  chequeTransTypeCode   Int       @map("cheque_trans_type_code") @db.SmallInt
+  chequeTransNumber     String?   @map("cheque_trans_number") @db.VarChar(30)
+  documentDate          DateTime  @map("document_date") @db.Date
+  currAccId             Int?      @map("curr_acc_id")
+  description           String?   @db.Text
+  glTypeCode            String?   @map("gl_type_code") @db.VarChar(20)
+  docCurrencyCode       String?   @map("doc_currency_code") @db.VarChar(5)
+  isPostingJournal      Boolean   @default(false) @map("is_posting_journal")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt             DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company               Company?        @relation(fields: [companyId], references: [id])
+  currentAccount        CurrentAccount? @relation(fields: [currAccId], references: [id])
+
+  @@index([chequeTransNumber])
+  @@index([documentDate])
+  @@map("cheque_headers")
+}
+
+// ============================================================================
+// SHIPMENT (Sevkiyat / Irsaliye)
+// ============================================================================
+
+model ShipmentHeader {
+  id                    String    @id @default(uuid()) @db.Uuid
+  companyId             Int       @map("company_id")
+  officeId              Int?      @map("office_id")
+  transTypeCode         Int?      @map("trans_type_code") @db.SmallInt
+  processCode           String?   @map("process_code") @db.VarChar(20)
+  shippingNumber        String    @map("shipping_number") @db.VarChar(30)
+  isReturn              Boolean   @default(false) @map("is_return")
+  shippingDate          DateTime  @map("shipping_date") @db.Date
+  shippingTime          DateTime? @map("shipping_time") @db.Time()
+  operationDate         DateTime? @map("operation_date") @db.Date
+  description           String?   @db.Text
+  currAccId             Int?      @map("curr_acc_id")
+  storeId               Int?      @map("store_id")
+  warehouseId           Int?      @map("warehouse_id")
+  toWarehouseId         Int?      @map("to_warehouse_id")
+  shipmentMethodCode    String?   @map("shipment_method_code") @db.VarChar(20)
+  shippingAddressId     String?   @map("shipping_address_id") @db.Uuid
+  billingAddressId      String?   @map("billing_address_id") @db.Uuid
+  deliveryCompanyCode   String?   @map("delivery_company_code") @db.VarChar(20)
+  isOrderBase           Boolean   @default(false) @map("is_order_base")
+  isTransferApproved    Boolean   @default(false) @map("is_transfer_approved")
+  transferApprovedDate  DateTime? @map("transfer_approved_date") @db.Date
+  customerAsnNumber     String?   @map("customer_asn_number") @db.VarChar(50)
+  isPostingJournal      Boolean   @default(false) @map("is_posting_journal")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  createdById           Int?      @map("created_by")
+  deletedAt             DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company               Company        @relation(fields: [companyId], references: [id])
+  currentAccount        CurrentAccount? @relation(fields: [currAccId], references: [id])
+  store                 Store?         @relation(fields: [storeId], references: [id])
+  warehouse             Warehouse?     @relation("ShipmentWarehouse", fields: [warehouseId], references: [id])
+  toWarehouse           Warehouse?     @relation("ShipmentToWarehouse", fields: [toWarehouseId], references: [id])
+  lines                 ShipmentLine[]
+
+  @@index([shippingNumber])
+  @@index([shippingDate])
+  @@index([currAccId])
+  @@map("shipment_headers")
+}
+
+model ShipmentLine {
+  id                String    @id @default(uuid()) @db.Uuid
+  shipmentHeaderId  String    @map("shipment_header_id") @db.Uuid
+  sortOrder         Int?      @map("sort_order")
+  itemId            Int       @map("item_id")
+  colorCode         String?   @map("color_code") @db.VarChar(20)
+  itemDim1Code      String?   @map("item_dim1_code") @db.VarChar(20)
+  itemDim2Code      String?   @map("item_dim2_code") @db.VarChar(20)
+  itemDim3Code      String?   @map("item_dim3_code") @db.VarChar(20)
+  qty1              Float     @map("qty1")
+  qty2              Float?    @map("qty2")
+  orderLineId       String?   @map("order_line_id") @db.Uuid
+  pickingLineId     String?   @map("picking_line_id") @db.Uuid
+  price             Decimal?  @db.Decimal(18, 6)
+  priceCurrencyCode String?   @map("price_currency_code") @db.VarChar(5)
+  isInvoiced        Boolean   @default(false) @map("is_invoiced")
+  batchCode         String?   @map("batch_code") @db.VarChar(30)
+  serialNumber      String?   @map("serial_number") @db.VarChar(50)
+
+  // Relations
+  shipmentHeader    ShipmentHeader @relation(fields: [shipmentHeaderId], references: [id])
+  item              Item           @relation(fields: [itemId], references: [id])
+  orderLine         OrderLine?     @relation(fields: [orderLineId], references: [id])
+
+  @@index([shipmentHeaderId])
+  @@index([itemId])
+  @@index([orderLineId])
+  @@map("shipment_lines")
+}
+
+// ============================================================================
+// PICKING (Toplama)
+// ============================================================================
+
+model PickingHeader {
+  id              String    @id @default(uuid()) @db.Uuid
+  companyId       Int?      @map("company_id")
+  officeId        Int?      @map("office_id")
+  pickingTypeCode Int?      @map("picking_type_code") @db.SmallInt
+  pickingNumber   String    @map("picking_number") @db.VarChar(30)
+  isReturn        Boolean   @default(false) @map("is_return")
+  pickingDate     DateTime? @map("picking_date") @db.Date
+  currAccId       Int?      @map("curr_acc_id")
+  warehouseId     Int?      @map("warehouse_id")
+  toWarehouseId   Int?      @map("to_warehouse_id")
+  packageNumber   String?   @map("package_number") @db.VarChar(50)
+  isConfirmed     Boolean   @default(false) @map("is_confirmed")
+  confirmedBy     String?   @map("confirmed_by") @db.VarChar(50)
+  confirmedDate   DateTime? @map("confirmed_date") @db.Date
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company         Company?        @relation(fields: [companyId], references: [id])
+  currentAccount  CurrentAccount? @relation(fields: [currAccId], references: [id])
+  warehouse       Warehouse?      @relation("PickingWarehouse", fields: [warehouseId], references: [id])
+  lines           PickingLine[]
+
+  @@index([pickingNumber])
+  @@map("picking_headers")
+}
+
+model PickingLine {
+  id              String  @id @default(uuid()) @db.Uuid
+  pickingHeaderId String  @map("picking_header_id") @db.Uuid
+  sortOrder       Int?    @map("sort_order")
+  itemId          Int?    @map("item_id")
+  colorCode       String? @map("color_code") @db.VarChar(20)
+  itemDim1Code    String? @map("item_dim1_code") @db.VarChar(20)
+  qty1            Float?  @map("qty1")
+  qty2            Float?  @map("qty2")
+  orderLineId     String? @map("order_line_id") @db.Uuid
+  reserveLineId   String? @map("reserve_line_id") @db.Uuid
+  serialNumber    String? @map("serial_number") @db.VarChar(50)
+  batchCode       String? @map("batch_code") @db.VarChar(30)
+
+  // Relations
+  pickingHeader   PickingHeader @relation(fields: [pickingHeaderId], references: [id])
+  item            Item?         @relation(fields: [itemId], references: [id])
+
+  @@index([pickingHeaderId])
+  @@map("picking_lines")
+}
+
+// ============================================================================
+// PRICE LISTS (Fiyat Listesi)
+// ============================================================================
+
+model PriceListHeader {
+  id                String    @id @default(uuid()) @db.Uuid
+  companyId         Int?      @map("company_id")
+  officeId          Int?      @map("office_id")
+  priceListNumber   String?   @map("price_list_number") @db.VarChar(30)
+  priceListDate     DateTime? @map("price_list_date") @db.Date
+  validDate         DateTime? @map("valid_date") @db.Date
+  description       String?   @db.Text
+  docCurrencyCode   String    @default("TRY") @map("doc_currency_code") @db.VarChar(5)
+  isTaxIncluded     Boolean   @default(false) @map("is_tax_included")
+  priceGroupCode    String?   @map("price_group_code") @db.VarChar(20)
+  priceListTypeCode String?   @map("price_list_type_code") @db.VarChar(20)
+  isConfirmed       Boolean   @default(false) @map("is_confirmed")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company           Company?        @relation(fields: [companyId], references: [id])
+  lines             PriceListLine[]
+
+  @@index([priceListNumber])
+  @@index([validDate])
+  @@map("price_list_headers")
+}
+
+model PriceListLine {
+  id                String    @id @default(uuid()) @db.Uuid
+  priceListHeaderId String    @map("price_list_header_id") @db.Uuid
+  sortOrder         Int?      @map("sort_order")
+  itemId            Int?      @map("item_id")
+  colorCode         String?   @map("color_code") @db.VarChar(20)
+  itemDim1Code      String?   @map("item_dim1_code") @db.VarChar(20)
+  itemDim2Code      String?   @map("item_dim2_code") @db.VarChar(20)
+  itemDim3Code      String?   @map("item_dim3_code") @db.VarChar(20)
+  unitCode          String?   @map("unit_code") @db.VarChar(10)
+  price             Decimal   @db.Decimal(18, 6)
+  docCurrencyCode   String?   @map("doc_currency_code") @db.VarChar(5)
+  validDate         DateTime? @map("valid_date") @db.Date
+
+  // Relations
+  priceListHeader   PriceListHeader @relation(fields: [priceListHeaderId], references: [id])
+  item              Item?           @relation(fields: [itemId], references: [id])
+  unit              UnitOfMeasure?  @relation(fields: [unitCode], references: [unitCode])
+
+  @@index([priceListHeaderId])
+  @@index([itemId])
+  @@map("price_list_lines")
+}
+
+// ============================================================================
+// DISCOUNTS (Indirim)
+// ============================================================================
+
+model DiscountOffer {
+  id                        Int       @id @default(autoincrement())
+  discountOfferCode         String    @unique @map("discount_offer_code") @db.VarChar(30)
+  discountOfferName         String?   @map("discount_offer_name") @db.VarChar(255)
+  discountOfferTypeCode     Int?      @map("discount_offer_type_code") @db.SmallInt
+  discountOfferMethodCode   String?   @map("discount_offer_method_code") @db.VarChar(20)
+  discountOfferApplyCode    Int?      @map("discount_offer_apply_code") @db.SmallInt
+  processCode               String?   @map("process_code") @db.VarChar(20)
+  isActive                  Boolean   @default(true) @map("is_active")
+  priority                  Int       @default(1)
+  description               String?   @db.Text
+  isBlocked                 Boolean   @default(false) @map("is_blocked")
+  createdAt                 DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                 DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([discountOfferCode])
+  @@map("discount_offers")
+}
+
+model DiscountVoucher {
+  id             Int       @id @default(autoincrement())
+  voucherTypeCode String   @map("voucher_type_code") @db.VarChar(20)
+  serialNumber   String    @map("serial_number") @db.VarChar(50)
+  customerId     Int?      @map("customer_id")
+  firstValidDate DateTime? @map("first_valid_date") @db.Date
+  lastValidDate  DateTime? @map("last_valid_date") @db.Date
+  currencyCode   String?   @map("currency_code") @db.VarChar(5)
+  amount         Decimal?  @db.Decimal(18, 2)
+  usedAmount     Decimal   @default(0) @map("used_amount") @db.Decimal(18, 2)
+  minAmount      Decimal?  @map("min_amount") @db.Decimal(18, 2)
+  discountRate   Float?    @map("discount_rate") @db.Real
+  isUsed         Boolean   @default(false) @map("is_used")
+  isBlocked      Boolean   @default(false) @map("is_blocked")
+  isCanceled     Boolean   @default(false) @map("is_canceled")
+  cancelDate     DateTime? @map("cancel_date") @db.Date
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  customer       CurrentAccount? @relation(fields: [customerId], references: [id])
+
+  @@index([voucherTypeCode, serialNumber])
+  @@map("discount_vouchers")
+}
+
+// ============================================================================
+// BOM (Urun Recetesi)
+// ============================================================================
+
+model BomTemplate {
+  bomTemplateCode String  @id @map("bom_template_code") @db.VarChar(20)
+  bomTemplateName String? @map("bom_template_name") @db.VarChar(100)
+  bomEntityCode   String? @map("bom_entity_code") @db.VarChar(20)
+  isBlocked       Boolean @default(false) @map("is_blocked")
+
+  // Relations
+  boms            Bom[]
+
+  @@map("bom_templates")
+}
+
+model Bom {
+  bomCode         String  @id @map("bom_code") @db.VarChar(20)
+  bomName         String? @map("bom_name") @db.VarChar(255)
+  bomTemplateCode String? @map("bom_template_code") @db.VarChar(20)
+  itemId          Int?    @map("item_id")
+  colorCode       String? @map("color_code") @db.VarChar(20)
+  itemDim1Code    String? @map("item_dim1_code") @db.VarChar(20)
+  isBlocked       Boolean @default(false) @map("is_blocked")
+
+  // Relations
+  bomTemplate     BomTemplate? @relation(fields: [bomTemplateCode], references: [bomTemplateCode])
+  item            Item?        @relation(fields: [itemId], references: [id])
+
+  @@map("boms")
+}
+
+// ============================================================================
+// PROPOSALS (Teklif)
+// ============================================================================
+
+model ProposalHeader {
+  id              String    @id @default(uuid()) @db.Uuid
+  companyId       Int?      @map("company_id")
+  officeId        Int?      @map("office_id")
+  proposalNumber  String?   @map("proposal_number") @db.VarChar(30)
+  proposalDate    DateTime? @map("proposal_date") @db.Date
+  expiredDate     DateTime? @map("expired_date") @db.Date
+  currAccId       Int?      @map("curr_acc_id")
+  docCurrencyCode String?   @map("doc_currency_code") @db.VarChar(5)
+  exchangeRate    Float?    @map("exchange_rate")
+  paymentTerm     Int?      @map("payment_term") @db.SmallInt
+  tdisRate1       Float     @default(0) @map("tdis_rate_1")
+  tdisRate2       Float     @default(0) @map("tdis_rate_2")
+  tdisRate3       Float     @default(0) @map("tdis_rate_3")
+  tdisRate4       Float     @default(0) @map("tdis_rate_4")
+  tdisRate5       Float     @default(0) @map("tdis_rate_5")
+  warehouseId     Int?      @map("warehouse_id")
+  isConfirmed     Boolean   @default(false) @map("is_confirmed")
+  isCanceled      Boolean   @default(false) @map("is_canceled")
+  cancelDate      DateTime? @map("cancel_date") @db.Date
+  cancelReason    String?   @map("cancel_reason") @db.Text
+  description     String?   @db.Text
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company         Company?        @relation(fields: [companyId], references: [id])
+  currentAccount  CurrentAccount? @relation(fields: [currAccId], references: [id])
+  lines           ProposalLine[]
+
+  @@index([proposalNumber])
+  @@index([currAccId])
+  @@map("proposal_headers")
+}
+
+model ProposalLine {
+  id               String    @id @default(uuid()) @db.Uuid
+  proposalHeaderId String    @map("proposal_header_id") @db.Uuid
+  sortOrder        Int?      @map("sort_order")
+  itemId           Int?      @map("item_id")
+  colorCode        String?   @map("color_code") @db.VarChar(20)
+  itemDim1Code     String?   @map("item_dim1_code") @db.VarChar(20)
+  qty1             Float?    @map("qty1")
+  qty2             Float?    @map("qty2")
+  price            Decimal?  @db.Decimal(18, 6)
+  vatCode          String?   @map("vat_code") @db.VarChar(10)
+  vatRate          Float?    @map("vat_rate") @db.Real
+  ldisRate1        Float     @default(0) @map("ldis_rate_1")
+  ldisRate2        Float     @default(0) @map("ldis_rate_2")
+  ldisRate3        Float     @default(0) @map("ldis_rate_3")
+  ldisRate4        Float     @default(0) @map("ldis_rate_4")
+  ldisRate5        Float     @default(0) @map("ldis_rate_5")
+  deliveryDate     DateTime? @map("delivery_date") @db.Date
+  isTransformed    Boolean   @default(false) @map("is_transformed")
+  orderLineId      String?   @map("order_line_id") @db.Uuid
+
+  // Relations
+  proposalHeader   ProposalHeader @relation(fields: [proposalHeaderId], references: [id])
+  item             Item?          @relation(fields: [itemId], references: [id])
+
+  @@index([proposalHeaderId])
+  @@map("proposal_lines")
+}
+
+// ============================================================================
+// RESERVATIONS (Rezervasyon)
+// ============================================================================
+
+model ReserveHeader {
+  id              String    @id @default(uuid()) @db.Uuid
+  companyId       Int?      @map("company_id")
+  officeId        Int?      @map("office_id")
+  reserveNumber   String?   @map("reserve_number") @db.VarChar(30)
+  reserveTypeCode Int?      @map("reserve_type_code") @db.SmallInt
+  isReturn        Boolean   @default(false) @map("is_return")
+  reserveDate     DateTime? @map("reserve_date") @db.Date
+  currAccId       Int?      @map("curr_acc_id")
+  warehouseId     Int?      @map("warehouse_id")
+  toWarehouseId   Int?      @map("to_warehouse_id")
+  description     String?   @db.Text
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company         Company?        @relation(fields: [companyId], references: [id])
+  currentAccount  CurrentAccount? @relation(fields: [currAccId], references: [id])
+  lines           ReserveLine[]
+
+  @@index([reserveNumber])
+  @@map("reserve_headers")
+}
+
+model ReserveLine {
+  id              String  @id @default(uuid()) @db.Uuid
+  reserveHeaderId String  @map("reserve_header_id") @db.Uuid
+  sortOrder       Int?    @map("sort_order")
+  itemId          Int?    @map("item_id")
+  colorCode       String? @map("color_code") @db.VarChar(20)
+  itemDim1Code    String? @map("item_dim1_code") @db.VarChar(20)
+  qty1            Float?  @map("qty1")
+  qty2            Float?  @map("qty2")
+  orderLineId     String? @map("order_line_id") @db.Uuid
+
+  // Relations
+  reserveHeader   ReserveHeader @relation(fields: [reserveHeaderId], references: [id])
+  item            Item?         @relation(fields: [itemId], references: [id])
+
+  @@index([reserveHeaderId])
+  @@map("reserve_lines")
+}
+
+// ============================================================================
+// HR (Insan Kaynaklari)
+// ============================================================================
+
+model Workplace {
+  id                Int       @id @default(autoincrement())
+  companyId         Int       @map("company_id")
+  workplaceCode     String    @map("workplace_code") @db.VarChar(20)
+  workplaceName     String?   @map("workplace_name") @db.VarChar(255)
+  workplaceTypeCode Int?      @map("workplace_type_code") @db.SmallInt
+  officeId          Int?      @map("office_id")
+  storeId           Int?      @map("store_id")
+  warehouseId       Int?      @map("warehouse_id")
+  sgkRegisterNum    String?   @map("sgk_register_num") @db.VarChar(30)
+  address           String?   @db.Text
+  countryCode       String?   @map("country_code") @db.VarChar(5)
+  cityCode          String?   @map("city_code") @db.VarChar(10)
+  phone             String?   @db.VarChar(20)
+  email             String?   @db.VarChar(255)
+  naceCode          String?   @map("nace_code") @db.VarChar(10)
+  workStartTime     DateTime? @map("work_start_time") @db.Time()
+  workEndTime       DateTime? @map("work_end_time") @db.Time()
+  isBlocked         Boolean   @default(false) @map("is_blocked")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relations
+  company           Company   @relation(fields: [companyId], references: [id])
+  payrollHeaders    PayrollHeader[]
+
+  @@unique([companyId, workplaceCode])
+  @@map("workplaces")
+}
+
+model JobPosition {
+  id                Int       @id @default(autoincrement())
+  companyId         Int       @map("company_id")
+  jobPositionCode   String?   @map("job_position_code") @db.VarChar(20)
+  jobPositionName   String?   @map("job_position_name") @db.VarChar(255)
+  jobTypeCode       String?   @map("job_type_code") @db.VarChar(20)
+  jobDepartmentCode String?   @map("job_department_code") @db.VarChar(20)
+  jobTitleCode      String?   @map("job_title_code") @db.VarChar(20)
+  officeId          Int?      @map("office_id")
+  storeId           Int?      @map("store_id")
+  startDate         DateTime? @map("start_date") @db.Date
+  endDate           DateTime? @map("end_date") @db.Date
+  availableCount    Int?      @map("available_count") @db.SmallInt
+  isBlocked         Boolean   @default(false) @map("is_blocked")
+
+  // Relations
+  company           Company   @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, jobPositionCode])
+  @@map("job_positions")
+}
+
+// ============================================================================
+// PAYROLL (Bordro)
+// ============================================================================
+
+model PayrollHeader {
+  id               String    @id @default(uuid()) @db.Uuid
+  companyId        Int       @map("company_id")
+  workplaceId      Int?      @map("workplace_id")
+  validYear        Int       @map("valid_year") @db.SmallInt
+  validMonth       Int       @map("valid_month") @db.SmallInt
+  payrollTypeCode  Int?      @map("payroll_type_code") @db.SmallInt
+  docCurrencyCode  String    @default("TRY") @map("doc_currency_code") @db.VarChar(5)
+  exchangeRate     Float     @default(1) @map("exchange_rate")
+  description      String?   @db.Text
+  isCompleted      Boolean   @default(false) @map("is_completed")
+  isLocked         Boolean   @default(false) @map("is_locked")
+  isPostingJournal Boolean   @default(false) @map("is_posting_journal")
+  journalDate      DateTime? @map("journal_date") @db.Date
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relations
+  company          Company   @relation(fields: [companyId], references: [id])
+  workplace        Workplace? @relation(fields: [workplaceId], references: [id])
+  lines            PayrollLine[]
+
+  @@index([companyId, validYear, validMonth])
+  @@map("payroll_headers")
+}
+
+model PayrollLine {
+  id                   String   @id @default(uuid()) @db.Uuid
+  payrollHeaderId      String   @map("payroll_header_id") @db.Uuid
+  sortOrder            Int?     @map("sort_order")
+  employeeId           Int?     @map("employee_id")
+  jobDepartmentCode    String?  @map("job_department_code") @db.VarChar(20)
+  premiumDay           Int?     @map("premium_day") @db.SmallInt
+  missingWorkDay       Int?     @map("missing_work_day") @db.SmallInt
+  missingWorkReasonCode String? @map("missing_work_reason_code") @db.VarChar(20)
+  netAmount            Decimal? @map("net_amount") @db.Decimal(18, 2)
+  roundingDiff         Decimal? @map("rounding_diff") @db.Decimal(18, 2)
+
+  // Relations
+  payrollHeader        PayrollHeader  @relation(fields: [payrollHeaderId], references: [id])
+  employee             CurrentAccount? @relation(fields: [employeeId], references: [id])
+
+  @@index([payrollHeaderId])
+  @@index([employeeId])
+  @@map("payroll_lines")
+}
+
+// ============================================================================
+// PURCHASE REQUISITIONS (Satin Alma Talepleri)
+// ============================================================================
+
+model PurchaseRequisitionHeader {
+  id                    String    @id @default(uuid()) @db.Uuid
+  companyId             Int?      @map("company_id")
+  officeId              Int?      @map("office_id")
+  requisitionNumber     String?   @map("requisition_number") @db.VarChar(30)
+  requisitionDate       DateTime? @map("requisition_date") @db.Date
+  requesterEmployeeId   Int?      @map("requester_employee_id")
+  requesterName         String?   @map("requester_name") @db.VarChar(255)
+  description           String?   @db.Text
+  deliveryWarehouseId   Int?      @map("delivery_warehouse_id")
+  currAccId             Int?      @map("curr_acc_id")
+  isLocked              Boolean   @default(false) @map("is_locked")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt             DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company               Company?  @relation(fields: [companyId], references: [id])
+  lines                 PurchaseRequisitionLine[]
+
+  @@index([requisitionNumber])
+  @@map("purchase_requisition_headers")
+}
+
+model PurchaseRequisitionLine {
+  id              String    @id @default(uuid()) @db.Uuid
+  headerId        String    @map("header_id") @db.Uuid
+  sortOrder       Int?      @map("sort_order")
+  requisitionCode String?   @map("requisition_code") @db.VarChar(20)
+  itemId          Int?      @map("item_id")
+  colorCode       String?   @map("color_code") @db.VarChar(20)
+  itemDim1Code    String?   @map("item_dim1_code") @db.VarChar(20)
+  needByDate      DateTime? @map("need_by_date") @db.Date
+  qty             Float?
+  unitCode        String?   @map("unit_code") @db.VarChar(10)
+  currencyCode    String?   @map("currency_code") @db.VarChar(5)
+  price           Decimal?  @db.Decimal(18, 6)
+  amount          Decimal?  @db.Decimal(18, 2)
+  status          Int       @default(0) @db.SmallInt
+  isClosed        Boolean   @default(false) @map("is_closed")
+  closedDate      DateTime? @map("closed_date") @db.Date
+  costCenterCode  String?   @map("cost_center_code") @db.VarChar(20)
+
+  // Relations
+  header          PurchaseRequisitionHeader @relation(fields: [headerId], references: [id])
+  item            Item?                    @relation(fields: [itemId], references: [id])
+
+  @@index([headerId])
+  @@index([itemId])
+  @@map("purchase_requisition_lines")
+}
+
+// ============================================================================
+// SALES PLANS (Satis Planlari)
+// ============================================================================
+
+model SalesPlan {
+  id                 String    @id @default(uuid()) @db.Uuid
+  companyId          Int?      @map("company_id")
+  salesPlanNumber    String?   @map("sales_plan_number") @db.VarChar(30)
+  planDate           DateTime? @map("plan_date") @db.Date
+  salesYear          Int?      @map("sales_year") @db.SmallInt
+  salesMonth         Int?      @map("sales_month") @db.SmallInt
+  salesPlanTypeCode  String?   @map("sales_plan_type_code") @db.VarChar(20)
+  description        String?   @db.Text
+  isConfirmed        Boolean   @default(false) @map("is_confirmed")
+  isCompleted        Boolean   @default(false) @map("is_completed")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  company            Company?  @relation(fields: [companyId], references: [id])
+
+  @@index([salesPlanNumber])
+  @@map("sales_plans")
+}
+
+// ============================================================================
+// EXPENSE SLIPS (Masraf Fisleri)
+// ============================================================================
+
+model ExpenseSlipHeader {
+  id               String    @id @default(uuid()) @db.Uuid
+  companyId        Int?      @map("company_id")
+  officeId         Int?      @map("office_id")
+  documentDate     DateTime? @map("document_date") @db.Date
+  documentNumber   String?   @map("document_number") @db.VarChar(50)
+  description      String?   @db.Text
+  currAccId        Int?      @map("curr_acc_id")
+  docCurrencyCode  String?   @map("doc_currency_code") @db.VarChar(5)
+  exchangeRate     Float?    @map("exchange_rate")
+  paymentTerm      Int?      @map("payment_term") @db.SmallInt
+  isReturn         Boolean   @default(false) @map("is_return")
+  isPostingJournal Boolean   @default(false) @map("is_posting_journal")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company          Company?  @relation(fields: [companyId], references: [id])
+
+  @@index([documentDate])
+  @@map("expense_slip_headers")
+}
+
+// ============================================================================
+// FIXED ASSETS (Sabit Kiymetler)
+// ============================================================================
+
+model FixedAsset {
+  id                       Int       @id @default(autoincrement())
+  companyId                Int?      @map("company_id")
+  assetCode                String    @unique @map("asset_code") @db.VarChar(30)
+  assetName                String?   @map("asset_name") @db.VarChar(255)
+  assetTypeCode            String?   @map("asset_type_code") @db.VarChar(20)
+  acquisitionDate          DateTime? @map("acquisition_date") @db.Date
+  acquisitionCost          Decimal?  @map("acquisition_cost") @db.Decimal(18, 2)
+  currencyCode             String?   @map("currency_code") @db.VarChar(5)
+  depreciationMethod       Int?      @map("depreciation_method") @db.SmallInt
+  usefulLifeYears          Int?      @map("useful_life_years") @db.SmallInt
+  depreciationRate         Float?    @map("depreciation_rate")
+  accumulatedDepreciation  Decimal   @default(0) @map("accumulated_depreciation") @db.Decimal(18, 2)
+  netBookValue             Decimal?  @map("net_book_value") @db.Decimal(18, 2)
+  glAccId                  Int?      @map("gl_acc_id")
+  costCenterCode           String?   @map("cost_center_code") @db.VarChar(20)
+  status                   Int       @default(1) @db.SmallInt
+  scrapDate                DateTime? @map("scrap_date") @db.Date
+  scrapReason              String?   @map("scrap_reason") @db.Text
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                DateTime? @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt                DateTime? @map("deleted_at") @db.Timestamptz
+
+  // Relations
+  company                  Company?  @relation(fields: [companyId], references: [id])
+
+  @@index([assetCode])
+  @@index([companyId])
+  @@map("fixed_assets")
+}
+
+// ============================================================================
+// AUDIT TRAIL (Iz Kayitlari)
+// ============================================================================
+
+model AuditTrail {
+  id         BigInt    @id @default(autoincrement())
+  tableName  String    @map("table_name") @db.VarChar(100)
+  recordId   String    @map("record_id") @db.VarChar(100)
+  action     String    @db.VarChar(10)
+  oldValues  Json?     @map("old_values") @db.JsonB
+  newValues  Json?     @map("new_values") @db.JsonB
+  userId     Int?      @map("user_id")
+  ipAddress  String?   @map("ip_address") @db.VarChar(45)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  user       User?     @relation(fields: [userId], references: [id])
+
+  @@index([tableName])
+  @@index([recordId])
+  @@index([userId])
+  @@index([createdAt])
+  @@map("audit_trail")
+}
