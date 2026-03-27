@@ -1,0 +1,15 @@
+import { Router } from 'express';
+import { validate } from '../../middleware/validation.middleware';
+import { authenticate, authorize } from '../../middleware/auth.middleware';
+import { companyContext } from '../../middleware/company.middleware';
+import { MODULES } from '../../shared/constants';
+import { createProposalSchema, updateProposalSchema, listProposalsSchema, proposalIdParamSchema } from './proposals.schema';
+import { listProposals, getProposal, createProposal, updateProposal, deleteProposal } from './proposals.controller';
+const router = Router();
+router.use(authenticate, companyContext);
+router.get('/', authorize(MODULES.ORDERS, 'read'), validate(listProposalsSchema, 'query'), listProposals);
+router.get('/:id', authorize(MODULES.ORDERS, 'read'), validate(proposalIdParamSchema, 'params'), getProposal);
+router.post('/', authorize(MODULES.ORDERS, 'create'), validate(createProposalSchema), createProposal);
+router.put('/:id', authorize(MODULES.ORDERS, 'update'), validate(proposalIdParamSchema, 'params'), validate(updateProposalSchema), updateProposal);
+router.delete('/:id', authorize(MODULES.ORDERS, 'delete'), validate(proposalIdParamSchema, 'params'), deleteProposal);
+export default router;

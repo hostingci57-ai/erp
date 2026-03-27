@@ -1,0 +1,15 @@
+import { Router } from 'express';
+import { validate } from '../../middleware/validation.middleware';
+import { authenticate, authorize } from '../../middleware/auth.middleware';
+import { companyContext } from '../../middleware/company.middleware';
+import { MODULES } from '../../shared/constants';
+import { createRequisitionSchema, updateRequisitionSchema, listRequisitionsSchema, requisitionIdParamSchema } from './requisitions.schema';
+import { listRequisitions, getRequisition, createRequisition, updateRequisition, deleteRequisition } from './requisitions.controller';
+const router = Router();
+router.use(authenticate, companyContext);
+router.get('/', authorize(MODULES.ORDERS, 'read'), validate(listRequisitionsSchema, 'query'), listRequisitions);
+router.get('/:id', authorize(MODULES.ORDERS, 'read'), validate(requisitionIdParamSchema, 'params'), getRequisition);
+router.post('/', authorize(MODULES.ORDERS, 'create'), validate(createRequisitionSchema), createRequisition);
+router.put('/:id', authorize(MODULES.ORDERS, 'update'), validate(requisitionIdParamSchema, 'params'), validate(updateRequisitionSchema), updateRequisition);
+router.delete('/:id', authorize(MODULES.ORDERS, 'delete'), validate(requisitionIdParamSchema, 'params'), deleteRequisition);
+export default router;

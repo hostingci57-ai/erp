@@ -1,0 +1,9 @@
+import { z } from 'zod';
+export const createDiscountOfferSchema = z.object({ discountOfferCode: z.string().max(30).trim(), discountOfferName: z.string().max(255).trim().optional(), discountOfferTypeCode: z.coerce.number().int().optional(), discountOfferMethodCode: z.string().max(20).trim().optional(), discountOfferApplyCode: z.coerce.number().int().optional(), processCode: z.string().max(20).trim().optional(), isActive: z.boolean().default(true), priority: z.coerce.number().int().default(1), description: z.string().max(2000).trim().optional(), isBlocked: z.boolean().default(false) });
+export type CreateDiscountOfferInput = z.infer<typeof createDiscountOfferSchema>;
+export const updateDiscountOfferSchema = z.object({ discountOfferName: z.string().max(255).trim().optional(), discountOfferTypeCode: z.coerce.number().int().optional(), discountOfferMethodCode: z.string().max(20).trim().optional().nullable(), discountOfferApplyCode: z.coerce.number().int().optional(), processCode: z.string().max(20).trim().optional().nullable(), isActive: z.boolean().optional(), priority: z.coerce.number().int().optional(), description: z.string().max(2000).trim().optional(), isBlocked: z.boolean().optional() });
+export type UpdateDiscountOfferInput = z.infer<typeof updateDiscountOfferSchema>;
+export const listDiscountOffersSchema = z.object({ page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(100).default(20), sortBy: z.enum(['id', 'discountOfferCode', 'priority', 'createdAt']).default('priority'), sortOrder: z.enum(['asc', 'desc']).default('asc'), search: z.string().max(255).trim().optional() });
+export type ListDiscountOffersInput = z.infer<typeof listDiscountOffersSchema>;
+export const discountOfferIdParamSchema = z.object({ id: z.coerce.number().int().positive() });
+export type DiscountOfferIdParam = z.infer<typeof discountOfferIdParamSchema>;

@@ -1,0 +1,15 @@
+import { Router } from 'express';
+import { validate } from '../../middleware/validation.middleware';
+import { authenticate, authorize } from '../../middleware/auth.middleware';
+import { companyContext } from '../../middleware/company.middleware';
+import { MODULES } from '../../shared/constants';
+import { createExchangeRateSchema, updateExchangeRateSchema, listExchangeRatesSchema, exchangeRateIdParamSchema } from './exchange-rates.schema';
+import { listExchangeRates, getExchangeRate, createExchangeRate, updateExchangeRate, deleteExchangeRate } from './exchange-rates.controller';
+const router = Router();
+router.use(authenticate, companyContext);
+router.get('/', authorize(MODULES.ACCOUNTING, 'read'), validate(listExchangeRatesSchema, 'query'), listExchangeRates);
+router.get('/:id', authorize(MODULES.ACCOUNTING, 'read'), validate(exchangeRateIdParamSchema, 'params'), getExchangeRate);
+router.post('/', authorize(MODULES.ACCOUNTING, 'create'), validate(createExchangeRateSchema), createExchangeRate);
+router.put('/:id', authorize(MODULES.ACCOUNTING, 'update'), validate(exchangeRateIdParamSchema, 'params'), validate(updateExchangeRateSchema), updateExchangeRate);
+router.delete('/:id', authorize(MODULES.ACCOUNTING, 'delete'), validate(exchangeRateIdParamSchema, 'params'), deleteExchangeRate);
+export default router;

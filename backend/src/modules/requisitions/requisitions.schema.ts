@@ -1,0 +1,11 @@
+import { z } from 'zod';
+const requisitionLineSchema = z.object({ requisitionCode: z.string().max(20).trim().optional(), itemId: z.coerce.number().int().positive().optional(), colorCode: z.string().max(20).trim().optional(), itemDim1Code: z.string().max(20).trim().optional(), needByDate: z.coerce.date().optional(), qty: z.coerce.number().positive().optional(), unitCode: z.string().max(10).trim().optional(), currencyCode: z.string().max(5).trim().optional(), price: z.coerce.number().min(0).optional(), costCenterCode: z.string().max(20).trim().optional() });
+export type RequisitionLineInput = z.infer<typeof requisitionLineSchema>;
+export const createRequisitionSchema = z.object({ requisitionNumber: z.string().max(30).trim().optional(), requisitionDate: z.coerce.date().optional(), requesterEmployeeId: z.coerce.number().int().positive().optional(), requesterName: z.string().max(255).trim().optional(), description: z.string().max(2000).trim().optional(), deliveryWarehouseId: z.coerce.number().int().positive().optional(), currAccId: z.coerce.number().int().positive().optional(), lines: z.array(requisitionLineSchema).min(1, 'At least one line is required') });
+export type CreateRequisitionInput = z.infer<typeof createRequisitionSchema>;
+export const updateRequisitionSchema = z.object({ requisitionDate: z.coerce.date().optional(), requesterName: z.string().max(255).trim().optional(), description: z.string().max(2000).trim().optional(), deliveryWarehouseId: z.coerce.number().int().positive().optional().nullable(), currAccId: z.coerce.number().int().positive().optional().nullable() });
+export type UpdateRequisitionInput = z.infer<typeof updateRequisitionSchema>;
+export const listRequisitionsSchema = z.object({ page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(100).default(20), sortBy: z.enum(['id', 'requisitionNumber', 'requisitionDate', 'createdAt']).default('createdAt'), sortOrder: z.enum(['asc', 'desc']).default('desc'), search: z.string().max(255).trim().optional() });
+export type ListRequisitionsInput = z.infer<typeof listRequisitionsSchema>;
+export const requisitionIdParamSchema = z.object({ id: z.string().uuid('Invalid requisition ID') });
+export type RequisitionIdParam = z.infer<typeof requisitionIdParamSchema>;

@@ -1,0 +1,15 @@
+import { Router } from 'express';
+import { validate } from '../../middleware/validation.middleware';
+import { authenticate, authorize } from '../../middleware/auth.middleware';
+import { companyContext } from '../../middleware/company.middleware';
+import { MODULES } from '../../shared/constants';
+import { createDiscountOfferSchema, updateDiscountOfferSchema, listDiscountOffersSchema, discountOfferIdParamSchema } from './discount-offers.schema';
+import { listDiscountOffers, getDiscountOffer, createDiscountOffer, updateDiscountOffer, deleteDiscountOffer } from './discount-offers.controller';
+const router = Router();
+router.use(authenticate, companyContext);
+router.get('/', authorize(MODULES.ITEMS, 'read'), validate(listDiscountOffersSchema, 'query'), listDiscountOffers);
+router.get('/:id', authorize(MODULES.ITEMS, 'read'), validate(discountOfferIdParamSchema, 'params'), getDiscountOffer);
+router.post('/', authorize(MODULES.ITEMS, 'create'), validate(createDiscountOfferSchema), createDiscountOffer);
+router.put('/:id', authorize(MODULES.ITEMS, 'update'), validate(discountOfferIdParamSchema, 'params'), validate(updateDiscountOfferSchema), updateDiscountOffer);
+router.delete('/:id', authorize(MODULES.ITEMS, 'delete'), validate(discountOfferIdParamSchema, 'params'), deleteDiscountOffer);
+export default router;

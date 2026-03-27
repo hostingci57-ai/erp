@@ -1,0 +1,15 @@
+import { Router } from 'express';
+import { validate } from '../../middleware/validation.middleware';
+import { authenticate, authorize } from '../../middleware/auth.middleware';
+import { companyContext } from '../../middleware/company.middleware';
+import { MODULES } from '../../shared/constants';
+import { createFixedAssetSchema, updateFixedAssetSchema, listFixedAssetsSchema, fixedAssetIdParamSchema } from './fixed-assets.schema';
+import { listFixedAssets, getFixedAsset, createFixedAsset, updateFixedAsset, deleteFixedAsset } from './fixed-assets.controller';
+const router = Router();
+router.use(authenticate, companyContext);
+router.get('/', authorize(MODULES.FIXED_ASSETS, 'read'), validate(listFixedAssetsSchema, 'query'), listFixedAssets);
+router.get('/:id', authorize(MODULES.FIXED_ASSETS, 'read'), validate(fixedAssetIdParamSchema, 'params'), getFixedAsset);
+router.post('/', authorize(MODULES.FIXED_ASSETS, 'create'), validate(createFixedAssetSchema), createFixedAsset);
+router.put('/:id', authorize(MODULES.FIXED_ASSETS, 'update'), validate(fixedAssetIdParamSchema, 'params'), validate(updateFixedAssetSchema), updateFixedAsset);
+router.delete('/:id', authorize(MODULES.FIXED_ASSETS, 'delete'), validate(fixedAssetIdParamSchema, 'params'), deleteFixedAsset);
+export default router;

@@ -1,0 +1,15 @@
+import { Router } from 'express';
+import { validate } from '../../middleware/validation.middleware';
+import { authenticate, authorize } from '../../middleware/auth.middleware';
+import { companyContext } from '../../middleware/company.middleware';
+import { MODULES } from '../../shared/constants';
+import { createUnitSchema, updateUnitSchema, listUnitsSchema, unitCodeParamSchema } from './units.schema';
+import { listUnits, getUnit, createUnit, updateUnit, deleteUnit } from './units.controller';
+const router = Router();
+router.use(authenticate, companyContext);
+router.get('/', authorize(MODULES.ITEMS, 'read'), validate(listUnitsSchema, 'query'), listUnits);
+router.get('/:code', authorize(MODULES.ITEMS, 'read'), validate(unitCodeParamSchema, 'params'), getUnit);
+router.post('/', authorize(MODULES.ITEMS, 'create'), validate(createUnitSchema), createUnit);
+router.put('/:code', authorize(MODULES.ITEMS, 'update'), validate(unitCodeParamSchema, 'params'), validate(updateUnitSchema), updateUnit);
+router.delete('/:code', authorize(MODULES.ITEMS, 'delete'), validate(unitCodeParamSchema, 'params'), deleteUnit);
+export default router;
